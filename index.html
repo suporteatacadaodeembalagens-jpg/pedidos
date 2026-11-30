@@ -9,6 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="light">
 <meta name="theme-color" content="#143d6e">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Atacadão De Embalagens</title>
@@ -685,7 +686,57 @@
   #cmpCob.cob-alta{border-color:#c62828!important;background:#fdecea;box-shadow:0 0 0 3px rgba(198,40,40,.15)}
   .cob-msg{color:#b71c1c;font-size:13px;font-weight:700;margin-top:6px}
   body.tela-cheia .tela{z-index:95}body.tela-cheia .leitor{z-index:97}body.tela-cheia .toast{z-index:98}body.tela-cheia .login{z-index:99}
-.item[data-quem]::after{content:"\270E  " attr(data-quem);display:block;font-size:11.5px;font-weight:700;color:#1d5fa8;margin-top:3px}#sincBar{position:static;display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 auto 6px;width:calc(100% - 24px);max-width:960px;box-sizing:border-box;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:4px 4px 4px 12px;font-size:12.5px}#sincBar[hidden]{display:none}#sincBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sincBar button{border:0;border-radius:999px;padding:4px 10px;background:#f5c400;color:#0f2f57;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}</style>
+.item[data-quem]::after{content:"\270E  " attr(data-quem);display:block;font-size:11.5px;font-weight:700;color:#1d5fa8;margin-top:3px}#sincBar{position:static;display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 auto 6px;width:calc(100% - 24px);max-width:960px;box-sizing:border-box;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:4px 4px 4px 12px;font-size:12.5px}#sincBar[hidden]{display:none}#sincBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sincBar button{border:0;border-radius:999px;padding:4px 10px;background:#f5c400;color:#0f2f57;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+  /* ===== 30/11 (Marcelo): CELULAR - topo menor, nada cortado, menos rolagem ===== */
+  :root{color-scheme:light}
+  @media (max-width:600px){
+    header .topo{flex-wrap:nowrap;gap:7px;padding:6px 10px}
+    header .logo-mini{height:30px}
+    header .marca-app b{font-size:14px}
+    header .marca-app span{font-size:10.5px;line-height:1.2}
+    header .topo-btns{gap:5px}
+    header .icone-btn{width:34px;height:34px;border-radius:9px}
+    header .icone-btn svg{width:17px;height:17px}
+    header .modos{gap:5px;padding:0 10px 7px}
+    header .modo{padding:6px 3px;font-size:11.5px;line-height:1.15;min-height:34px}
+    header .barra-pedido{padding:0 10px 6px;font-size:12.5px}
+    header .barra-pedido b{font-size:14px}
+    header .busca{display:grid;grid-template-columns:1fr 46px;gap:6px;padding:0 10px 7px}
+    header .busca .busca-wrap{grid-column:1;min-width:0}
+    header .busca #busca{padding-top:9px;padding-bottom:9px}
+    header .busca #btnLer{grid-column:2;margin:0;padding:0;font-size:0;gap:0;min-height:40px}
+    header .busca .campo-forn{grid-column:1 / -1;margin:0}
+    header .busca .campo-forn input{padding-top:8px;padding-bottom:8px;font-size:14px}
+    /* rolando para baixo: o topo encolhe (fica só a busca e as abas); rolando para cima, volta inteiro */
+    header.mini .topo, header.mini #modos, header.mini #modosMgr, header.mini #barraPedido, header.mini #barraComo, header.mini .campo-forn{display:none !important}
+    header.mini .busca{padding-top:7px}
+    /* início: botões mais baixos (todos cabem com menos rolagem) */
+    .tiles{gap:8px}
+    .tile{min-height:0 !important;padding:10px 10px 10px 12px !important;gap:3px !important;border-radius:14px !important}
+    .tile svg{width:19px;height:19px;padding:7px !important;margin-bottom:2px !important}
+    .tile b{font-size:14.5px !important}
+    .tile span{font-size:12px !important;line-height:1.25 !important}
+    /* consulta: Linha / Fora de linha lado a lado */
+    div:has(> label > input[name="consLinha"]){display:flex !important;flex-direction:row !important;flex-wrap:wrap;gap:16px !important;align-items:center;margin:4px 0 !important}
+    /* filtro de cores (Aprovados): uma linha que rola para o lado, em vez de 3 linhas */
+    .legenda-etapas{flex-wrap:nowrap !important;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+    .legenda-etapas button{flex:0 0 auto;white-space:nowrap}
+    /* cartão do pedido: o texto usa a largura toda, botões embaixo */
+    .topo-ped{flex-wrap:wrap}
+    .ped .q1{flex:1 1 100%}
+    .topo-ped > .ver, .topo-ped > div:not(.q1){flex:1 1 100%;flex-direction:row !important;flex-wrap:wrap}
+    .topo-ped > .ver, .topo-ped > div:not(.q1) > .ver{flex:1 1 0;width:auto}
+    /* faixa da marca menor */
+    .grupo.marca{font-size:16px;padding:4px 10px;margin:10px 0 6px}
+    /* contagem: as 5 abas cabem sem cortar a Validade */
+    body #telaCont .cn-abas{gap:4px !important;padding:6px !important;overflow-x:visible !important}
+    body #telaCont .cn-abas button{min-width:0 !important;padding:9px 2px !important;font-size:12px !important}
+  }
+  @media (max-width:350px){
+    body #telaCont .cn-abas button{font-size:11px !important}
+    header .modo{font-size:10.5px}
+  }
+</style>
 </head>
 <body>
 <header>
@@ -7008,6 +7059,20 @@ window.PedidoPDF = (function () {
     var inp = $("busca"), bx = $("buscaX");
     function sinc() { if (bx) bx.hidden = !inp.value; }
     inp.addEventListener("input", sinc); setInterval(sinc, 600);
+    // 30/11 (Marcelo): celular - rolando para baixo o topo encolhe (mais lista na tela); rolando para cima volta inteiro
+    var cab = document.querySelector("header"), y0 = 0, calma = 0;
+    function miniTopo(on) {   // troca e corrige a rolagem pela diferença de altura (a lista não pula)
+      if (cab.classList.contains("mini") === on) return;
+      var h1 = cab.offsetHeight; cab.classList.toggle("mini", on); var d = h1 - cab.offsetHeight;
+      if (d) { calma = Date.now() + 250; window.scrollBy(0, -d); y0 = window.scrollY || 0; }
+    }
+    if (cab) window.addEventListener("scroll", function () {
+      var y = window.scrollY || 0;
+      if (Date.now() < calma) { y0 = y; return; }
+      if (window.innerWidth > 600 || document.activeElement && document.activeElement.closest && document.activeElement.closest(".campo-forn")) { miniTopo(false); y0 = y; return; }
+      if (y > y0 + 12 && y > 220) miniTopo(true); else if (y < y0 - 12 || y < 60) miniTopo(false);
+      y0 = y;
+    }, { passive: true });
     if (bx) bx.addEventListener("click", function () { inp.value = ""; sinc(); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus(); });
     document.addEventListener("pointerdown", function (e) {
       var el = e.target; if (!el || el.tagName !== "INPUT" || el.type !== "search" || document.activeElement === el) return;
@@ -7123,7 +7188,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-11-27.6";
+  var VERSAO_APP = "2026-11-30.1";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
