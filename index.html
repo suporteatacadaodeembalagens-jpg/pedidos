@@ -3544,11 +3544,20 @@ window.PedidoPDF = (function () {
   var PB = { termo: "", ids: null, carr: false, seq: 0, tb: 0, onde: "" };
   function pbAtivo() { return PB.termo.trim().length >= 2; }
   function pbHtml(n) {
-    return '<input id="pedBusca" type="search" autocomplete="off" placeholder="Procurar produto ou fornecedor dentro dos pedidos" value="' + esc(PB.termo) + '" style="width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:10px;border:1px solid var(--linha);font-size:15px">' +
+    return '<input id="pedBusca" type="search" autocomplete="off" placeholder="Procurar produto, fornecedor ou nº da NF" value="' + esc(PB.termo) + '" style="width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:10px;border:1px solid var(--linha);font-size:15px">' +
       (pbAtivo() ? '<div class="aviso" style="margin:0 0 8px"><small>' + (PB.carr || !PB.ids ? "Procurando nos pedidos…" : "<b>" + n + "</b>" + (n === 1 ? " pedido tem" : " pedidos têm") + " “" + esc(PB.termo.trim()) + "”") + "</small></div>" : "");
   }
-  function pbFiltra(lista) { if (!pbAtivo()) return lista; if (!PB.ids) return []; return lista.filter(function (x) { return PB.ids[x.id]; }); }
-  function pbChip(x) { var h = pbAtivo() && PB.ids && PB.ids[x.id]; if (!h) return "";
+  /** 01/12 (Marcelo): também acha pelo nº da NF (e nº do pedido no ERP), na hora, sem esperar o servidor. */
+  function pbNf(x) {
+    var n = String(PB.termo || "").replace(/\D/g, "").replace(/^0+/, ""); if (n.length < 3 || /[^\d\s.\/-]/.test(String(PB.termo).trim())) return "";
+    var nf = notaDe(x), cand = [[nf && nf.nf, "NF"], [x.fatParc, "NF"], [x.erp && x.erp.num, "pedido ERP"]];
+    for (var i = 0; i < cand.length; i++) { var v = String(cand[i][0] || ""), d = v.replace(/\D/g, "").replace(/^0+/, "");
+      if (d && (d === n || (n.length >= 4 && d.indexOf(n) >= 0))) return cand[i][1] + " nº " + v; }
+    return "";
+  }
+  function pbFiltra(lista) { if (!pbAtivo()) return lista; return lista.filter(function (x) { return (PB.ids && PB.ids[x.id]) || pbNf(x); }); }
+  function pbChip(x) { var nfh = pbAtivo() ? pbNf(x) : ""; if (nfh && !(PB.ids && PB.ids[x.id])) return '<br><b style="color:#1565c0">&#128269; ' + esc(nfh) + "</b>";
+    var h = pbAtivo() && PB.ids && PB.ids[x.id]; if (!h) return "";
     return '<br><b style="color:#1565c0">&#128269; ' + h.n + (h.n === 1 ? " item" : " itens") + " com “" + esc(PB.termo.trim()) + "”</b>" +
       (h.rem ? ' <b style="color:#c62828">(' + h.rem + (h.rem === 1 ? " tirado" : " tirados") + " pelo manager)</b>" : ""); }
   function pbRedesenhar() {
@@ -7188,7 +7197,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-11-30.1";
+  var VERSAO_APP = "2026-12-01.1";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
