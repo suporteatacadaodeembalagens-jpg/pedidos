@@ -687,6 +687,15 @@
   .cob-msg{color:#b71c1c;font-size:13px;font-weight:700;margin-top:6px}
   body.tela-cheia .tela{z-index:95}body.tela-cheia .leitor{z-index:97}body.tela-cheia .toast{z-index:98}body.tela-cheia .login{z-index:99}
 .item[data-quem]::after{content:"\270E  " attr(data-quem);display:block;font-size:11.5px;font-weight:700;color:#1d5fa8;margin-top:3px}#sincBar{position:static;display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 auto 6px;width:calc(100% - 24px);max-width:960px;box-sizing:border-box;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:4px 4px 4px 12px;font-size:12.5px}#sincBar[hidden]{display:none}#sincBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sincBar button{border:0;border-radius:999px;padding:4px 10px;background:#f5c400;color:#0f2f57;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+  /* 02/12: Ordem de Serviço piscando na tela inicial */
+  @keyframes osPisca{0%,100%{background:#fff3cd;border-color:#f5c400;box-shadow:0 0 0 0 rgba(198,40,40,.0)}50%{background:#ffe08a;border-color:#c62828;box-shadow:0 0 0 6px rgba(198,40,40,.18)}}
+  .os-aviso{display:block;width:100%;text-align:left;border:3px solid #f5c400;border-radius:14px;padding:12px 14px;margin:0 0 12px;background:#fff3cd;color:#3b2a00;cursor:pointer;font:inherit;animation:osPisca 1.1s ease-in-out infinite}
+  .os-aviso.atrasada{animation-duration:.7s}
+  .os-aviso b.t{display:block;font-size:12px;letter-spacing:.6px;color:#b71c1c}.os-aviso b.n{display:block;font-size:16px;margin:2px 0 6px;color:#14365f}
+  .os-aviso small{display:block;font-size:12.5px;color:#5b4636}.os-barra{height:9px;border-radius:9px;background:#e6dcc6;overflow:hidden;margin:6px 0 4px}
+  .os-barra i{display:block;height:100%;background:linear-gradient(90deg,#2e7d32,#43a047);border-radius:9px}
+  .os-ok{display:block;width:100%;text-align:left;border:1px solid #b7dfb9;border-radius:12px;padding:8px 12px;margin:0 0 10px;background:#eef8ee;color:#1b5e20;font:inherit;font-size:13px;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.os-aviso{animation-duration:2.4s}}
   /* ===== 30/11 (Marcelo): CELULAR - topo menor, nada cortado, menos rolagem ===== */
   :root{color-scheme:light}
   @media (max-width:600px){
@@ -3349,7 +3358,7 @@ window.PedidoPDF = (function () {
   function preCarregar() {
     if (!sessao || !EM_APPS_SCRIPT) return;
     carregarFotos();
-    setTimeout(function () { valAvisoChecar(true); }, 1500);   // 26/11: aviso de validade (toda vez que abre o app)
+    setTimeout(function () { valAvisoChecar(true); }, 1500); setTimeout(function () { if (typeof OSV !== "undefined" && OSV) osCarregar(); }, 800);   // 02/12: OS   // 26/11: aviso de validade (toda vez que abre o app)
     if (ehMgrLogin()) {
       if (!mgr.lista) buscarMgrLista();
       if (!salvosMgr) buscarSalvosMgr();
@@ -4193,7 +4202,9 @@ window.PedidoPDF = (function () {
       t.push(tile("bloq", "Aguardando aprovação", "Diretoria e Administração", ICO.relogio, "bloq"));
       t.push(tile("bloq", "Pedido de compra", "Diretoria e Administração", ICO.caminhao, "bloq"));
     }
-    $("lista").innerHTML = '<div class="inicio-ola">O que você quer fazer?</div><div class="tiles">' + t.join("") + "</div>" + rodapeApp();
+    var osOk = typeof OSV !== "undefined" && !!OSV;   // 02/12: OS piscando no topo da tela inicial
+    $("lista").innerHTML = (osOk ? osBanner() : "") + '<div class="inicio-ola">O que você quer fazer?</div><div class="tiles">' + t.join("") + "</div>" + rodapeApp();
+    if (osOk && !OSV.indo && Date.now() - OSV.ts > 120000) osCarregar();
     if (m && !mgr.lista && !desenharInicio.buscando) {   // contagem de "Aguardando aprovação"
       desenharInicio.buscando = true;
       chamar("pedidosManager", [], function (r) { desenharInicio.buscando = false; mgr.lista = r; if (tela === "inicio") desenharInicio(); },
@@ -4511,7 +4522,7 @@ window.PedidoPDF = (function () {
     }, function (e) { var c = document.getElementById("cnCorpo"); if (c) c.innerHTML = '<div class="aviso erro">' + esc(e && e.message || e) + "</div>"; });
   }
   function cnAbas() {
-    var a = [["contar", "Contar"], ["acontar", "A contar"], ["inativos", "Inativos"], ["rel", "Relatório"], ["val", "Validade"]];   // 25/11: A contar   // 25/11: as Listas saíram
+    var a = [["contar", "Contar"], ["os", "OS"], ["acontar", "A contar"], ["inativos", "Inativos"], ["rel", "Relatório"], ["val", "Validade"]];   // 25/11: A contar   // 25/11: as Listas saíram
     return '<div class="cn-abas">' + a.map(function (x) { return '<button data-cn="aba" data-v="' + x[0] + '" class="' + (CN.aba === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
   }
   // 13/11 (Marcelo): situação da lista com cor (também é o filtro do Relatório). [texto, cor, fundo, chave]
@@ -4535,6 +4546,7 @@ window.PedidoPDF = (function () {
     var h = cnAbas(), rod = "";
     if (CN.aba === "contar") h += cdHtmlContar();   // 25/11: contagem DIRETA
     else if (CN.aba === "acontar" || CN.aba === "inativos") h += acHtml();
+    else if (CN.aba === "os") h += osHtml();   // 02/12: Ordem de Serviço
     else if (CN.aba === "rel") h += cdHtmlRel();
     else if (CN.aba === "val") h += cnHtmlVal();
     c.innerHTML = h + (rod ? '<div class="cn-rodape">' + rod + "</div>" : "");
@@ -4543,8 +4555,8 @@ window.PedidoPDF = (function () {
   // Busca igual à da Consulta (nome, PLU/EAN exato, marca, fornecedor, Linha/Fora de linha, % = todos) e um CARD por produto:
   // UN [▲ 0 ▼] + CX [▲ 0 ▼] -> total em UN; validade opcional; "ENVIAR CONTAGEM" = fila do robô de ajuste + Relatório (card verde).
   var CD = { termo: "", forn: "", linha: "linha", lim: 40, vals: {}, env: {}, lojaSel: "", rel: null, relFil: "", relLoja: "", tb: 0, res: null, mais: false, forns: null, seq: 0, buscando: false };
-  function cdLoja() { return CN.mgr ? ((CN.aba === "acontar" || CN.aba === "inativos") && typeof AC !== "undefined" && AC.lojaSel ? AC.lojaSel : CD.lojaSel) : CN.loja; }
-  function cdItem(p) { return ((CD.res || []).concat((AC.l && AC.l.itens) || [], (AC.itens && AC.itens.itens) || []).filter(function (x) { return x.p === p; })[0]) || (typeof porPlu !== "undefined" && porPlu[p]) || null; }
+  function cdLoja() { return CN.mgr ? (CN.aba === "os" && typeof OSV !== "undefined" && OSV.lojaSel) ? OSV.lojaSel : ((CN.aba === "acontar" || CN.aba === "inativos") && typeof AC !== "undefined" && AC.lojaSel ? AC.lojaSel : CD.lojaSel) : CN.loja; }
+  function cdItem(p) { return ((CD.res || []).concat((AC.l && AC.l.itens) || [], (AC.itens && AC.itens.itens) || [], (typeof OSV !== "undefined" && OSV.it && OSV.it.itens) || []).filter(function (x) { return x.p === p; })[0]) || (typeof porPlu !== "undefined" && porPlu[p]) || null; }
   /* 25/11 (2): a busca é no CADASTRO INTEIRO, no servidor (produto com estoque positivo, zero ou negativo). */
   function cdBuscar() {
     var termo = String(CD.termo || "").trim(), sq = ++CD.seq;
@@ -4728,6 +4740,149 @@ window.PedidoPDF = (function () {
       });
     });
   }
+  /* ===== 02/12 (Marcelo/Willian): ORDEM DE SERVIÇO DE CONTAGEM ===== */
+  var OSV = { lista: null, ts: 0, indo: false, aberta: "", it: null, lojaSel: "", termo: "", tb: 0, form: false, op: null, tipo: "marca", carr: false };
+  function osData(s) { return s ? String(s).split("-").reverse().join("/") : ""; }
+  function osBarra(p) { return '<div class="os-barra"><i style="width:' + Math.max(0, Math.min(100, p)) + '%"></i></div>'; }
+  function osCarregar() {
+    if (!sessao || !EM_APPS_SCRIPT || OSV.indo) return; OSV.indo = true;
+    chamar("osLista", [], function (r) { OSV.indo = false; OSV.ts = Date.now(); OSV.lista = r || { os: [] };
+      if (typeof tela !== "undefined" && tela === "inicio") desenharInicio();
+      if (CN.aba === "os" && !OSV.aberta && document.getElementById("telaCont")) cnDesenhar();
+      osModal(); },
+      function () { OSV.indo = false; OSV.ts = Date.now(); });
+  }
+  /** 02/12 (Marcelo): ALERTA POR CIMA DO APP (loja), piscando, com o botão FAZER CONTAGEM. Volta toda vez que abre o app
+      e a cada 15 min de uso enquanto a OS não chegar a 100% ("Lembrar depois" só adia). */
+  function osModal() {
+    var l = OSV.lista; if (!l || l.mgr) return;
+    var pend = (l.os || []).filter(function (o) { return o.st === "aberta" && o.pct < 100; });
+    var m = document.getElementById("osModal");
+    if (!pend.length) { if (m) m.remove(); return; }
+    var cont = document.getElementById("telaCont");
+    if (m || Date.now() < (OSV.adiado || 0) || (cont && CN.aba === "os")) return;
+    m = document.createElement("div"); m.id = "osModal";
+    m.setAttribute("style", "position:fixed;inset:0;z-index:99997;background:rgba(10,25,45,.62);display:flex;align-items:center;justify-content:center;padding:16px");
+    m.innerHTML = '<div class="os-aviso' + (pend.some(function (o) { return o.atrasada; }) ? " atrasada" : "") + '" style="max-width:480px;cursor:default;margin:0;padding:18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45)">' +
+      '<div style="text-align:center"><div style="font-size:40px;line-height:1">&#128203;</div><b class="t" style="font-size:14px">&#9888; ORDEM DE SERVIÇO</b>' +
+      '<div style="font-size:13px;color:#5b4636;margin:2px 0 10px">A administração pediu esta contagem para a sua loja.</div></div>' +
+      pend.map(function (o) {
+        return '<div style="background:#fff;border-radius:12px;padding:10px 12px;margin:0 0 10px;border:1px solid #e6dcc6">' +
+          '<b class="n" style="margin:0 0 4px">' + esc(o.titulo) + "</b>" + osBarra(o.pct) +
+          "<small><b>" + o.pct + "% contado</b> (" + o.feitos + " de " + o.total + ")" + (o.prazo ? " · prazo " + osData(o.prazo) + (o.atrasada ? ' <b style="color:#b71c1c">ATRASADA</b>' : "") : "") + "</small>" +
+          '<button type="button" data-osfazer="' + esc(o.id) + '" style="display:block;width:100%;margin-top:10px;padding:16px 12px;border:0;border-radius:12px;background:linear-gradient(180deg,#e0353a,#c9232a);color:#fff;font-size:18px;font-weight:900;letter-spacing:.3px;cursor:pointer">FAZER CONTAGEM</button></div>';
+      }).join("") +
+      '<button type="button" data-osdepois="1" style="display:block;width:100%;padding:11px;border:1px solid #c3d2e5;border-radius:12px;background:#fff;color:#14365f;font-size:14px;font-weight:700;cursor:pointer">Lembrar depois</button>' +
+      '<small style="display:block;text-align:center;margin-top:8px">Este aviso volta até a contagem chegar a 100%.</small></div>';
+    document.body.appendChild(m);
+    m.addEventListener("click", function (e) {
+      var f = e.target.closest("[data-osfazer]"), d = e.target.closest("[data-osdepois]");
+      if (f) { m.remove(); OSV.adiado = Date.now() + 15 * 60000; irPara("os_" + f.getAttribute("data-osfazer")); return; }
+      if (d) { m.remove(); OSV.adiado = Date.now() + 15 * 60000; toast("O aviso volta em 15 minutos e toda vez que abrir o app"); }
+    });
+  }
+  setInterval(function () { if (typeof OSV !== "undefined" && OSV && OSV.lista && !OSV.lista.mgr && Date.now() >= (OSV.adiado || 0)) { if (Date.now() - OSV.ts > 120000) osCarregar(); else osModal(); } }, 60000);
+  /** Tela inicial: loja = cada OS aberta PISCANDO até 100%; Administração = resumo (sem piscar). */
+  function osBanner() {
+    var l = OSV.lista && OSV.lista.os; if (!l || !l.length) return "";
+    if (OSV.lista.mgr) { var ab = l.filter(function (o) { return o.st === "aberta"; }); if (!ab.length) return "";
+      return '<button type="button" class="os-ok" data-ir="os_" style="background:#eef3f9;border-color:#c3d2e5;color:#14365f">&#128203; <b>' + ab.length + (ab.length === 1 ? " Ordem de Serviço aberta" : " Ordens de Serviço abertas") + "</b> · " +
+        ab.map(function (o) { return esc(o.valor) + " " + o.pct + "%"; }).join(" · ") + " · ver andamento</button>"; }
+    return l.map(function (o) {
+      if (o.pct >= 100) return '<button type="button" class="os-ok" data-ir="os_' + esc(o.id) + '">&#10004; ' + esc(o.titulo) + " · <b>concluída</b> (" + o.total + " produtos)</button>";
+      return '<button type="button" class="os-aviso' + (o.atrasada ? " atrasada" : "") + '" data-ir="os_' + esc(o.id) + '"><b class="t">&#9888; ORDEM DE SERVIÇO</b><b class="n">' + esc(o.titulo) + "</b>" +
+        osBarra(o.pct) + "<small><b>" + o.pct + "% contado</b> (" + o.feitos + " de " + o.total + ")" + (o.prazo ? " · prazo " + osData(o.prazo) + (o.atrasada ? ' <b style="color:#b71c1c">ATRASADA</b>' : "") : "") +
+        " · toque para contar</small></button>"; }).join("");
+  }
+  function osOpcoes() { cnChamar("osOpcoes", [], function (r) { OSV.op = r; if (CN.aba === "os") cnDesenhar(); }); }
+  function osCarregarItens(mais) {
+    if (!OSV.aberta) return; var lj = CN.mgr ? OSV.lojaSel : ""; if (CN.mgr && !lj) return;
+    var ini = mais && OSV.it ? OSV.it.itens.length : 0; OSV.carr = true; if (!mais) cnDesenhar();
+    cnChamar("osItens", [{ id: OSV.aberta, loja: lj, termo: OSV.termo || "", ini: ini, n: 60 }], function (r) {
+      OSV.carr = false; if (mais && OSV.it) r.itens = OSV.it.itens.concat(r.itens); OSV.it = r;
+      var b = document.getElementById("osItens"); if (b && mais) b.innerHTML = osHtmlItens(); else cnDesenhar();
+      var f = document.getElementById("osFiltro"); if (f && document.activeElement !== f && OSV.termo && !mais) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} }
+    }, function (e) { OSV.carr = false; toast(String(e && e.message || e)); cnDesenhar(); });
+  }
+  /** Contou um produto da OS aberta: marca como contado e atualiza o % na hora (sem esperar o servidor). */
+  function osDepoisContar(p, loja) {
+    var it = OSV.it; if (!it || !it.itens) return;
+    var x = it.itens.filter(function (y) { return y.p === p; })[0]; if (!x || x.ok || (CN.mgr && loja !== it.loja)) return;
+    x.ok = 1; it.feitos++; it.pct = it.total ? Math.floor(100 * it.feitos / it.total) : 100; OSV.ts = 0;
+    var h = document.getElementById("osProg"); if (h) h.innerHTML = osHtmlProg(it);
+    if (it.pct >= 100) toast("Ordem de Serviço concluída! 100% contado");
+  }
+  function osHtmlProg(it) {
+    return osBarra(it.pct) + "<b>" + it.pct + "% contado</b> · " + it.feitos + " de " + it.total + " produtos" + (it.prazo ? " · prazo " + osData(it.prazo) + (it.atrasada ? ' <b style="color:#b71c1c">ATRASADA</b>' : "") : "");
+  }
+  function osHtmlItens() {
+    var it = OSV.it; if (!it) return "";
+    if (!it.itens.length) return '<div class="cn-vazio">' + (OSV.termo ? "Nada com essa busca nesta OS." : "Nenhum produto.") + "</div>";
+    return it.itens.map(function (x) { var h = cdCard(x);
+      return x.ok ? h.replace("</small>", ' · <b style="color:#2e7d32">&#10004; já contado nesta OS</b></small>') : h; }).join("") +
+      (it.itens.length < it.filtrados ? '<button class="cn-bt" data-cn="osmais" style="width:100%">Mostrar mais (' + (it.filtrados - it.itens.length) + ")</button>" : "");
+  }
+  function osHtml() {
+    var h = "";
+    if (OSV.aberta) {   // ---- uma OS: os produtos para contar ----
+      var o = ((OSV.lista && OSV.lista.os) || []).filter(function (y) { return y.id === OSV.aberta; })[0];
+      h += '<button type="button" class="cn-bt" data-cn="osvoltar" style="margin:0 0 10px">&#8592; Ordens de Serviço</button>';
+      if (CN.mgr) {
+        var ls = o && o.lojas ? o.lojas : [];
+        h += '<div class="cn-card" style="border-left-color:var(--ouro)"><label style="margin-top:0">Contar por qual loja?</label><select id="osLojaSel"><option value="">Escolha a loja…</option>' +
+          ls.map(function (l) { return '<option value="' + esc(l.loja) + '"' + (l.loja === OSV.lojaSel ? " selected" : "") + ">" + esc(l.loja + " " + l.nome) + " · " + l.pct + "%</option>"; }).join("") + "</select></div>";
+        if (!OSV.lojaSel) return h + '<div class="cn-vazio">Escolha a loja para ver os produtos.</div>';
+      }
+      if (!OSV.it) { if (!OSV.carr) setTimeout(function () { osCarregarItens(false); }, 0); return h + '<div class="carregando"><div class="giro"></div>Carregando a Ordem de Serviço…</div>'; }
+      var it = OSV.it;
+      h += '<div class="cn-card" style="border-left-color:#c62828"><h4 style="margin:0 0 4px">&#128203; ' + esc(it.titulo) + "</h4><small>" + esc(it.nomeLoja || "") + "</small>" +
+        '<div id="osProg" style="font-size:13px;margin-top:4px">' + osHtmlProg(it) + "</div>" +
+        '<small style="display:block;margin-top:4px">Conte cada produto e toque em ENVIAR CONTAGEM. O aviso da tela inicial só para quando chegar a 100%.</small></div>' +
+        '<input id="osFiltro" type="search" autocomplete="off" placeholder="Procurar nesta OS (nome, PLU, código de barras)" value="' + esc(OSV.termo) + '" style="margin:0 0 10px">';
+      return h + '<div id="osItens">' + (OSV.carr ? '<div class="carregando"><div class="giro"></div>Carregando…</div>' : osHtmlItens()) + "</div>";
+    }
+    // ---- lista das OS ----
+    if (!OSV.lista || Date.now() - OSV.ts > 60000) { if (!OSV.indo) setTimeout(osCarregar, 0); if (!OSV.lista) return '<div class="carregando"><div class="giro"></div>Carregando as Ordens de Serviço…</div>'; }
+    var L = OSV.lista.os || [];
+    if (CN.mgr) {
+      h += '<button type="button" class="cn-bt azul" data-cn="osnova" style="width:100%;margin:0 0 10px">' + (OSV.form ? "Fechar" : "&#10133; Nova Ordem de Serviço de contagem") + "</button>";
+      if (OSV.form) {
+        var op = OSV.op, tp = OSV.tipo || "marca", nomes = { marca: "Marca", forn: "Fornecedor", dep: "Departamento" };
+        h += '<div class="cn-card" style="border-left-color:var(--azul)"><h4>Nova Ordem de Serviço</h4>' +
+          '<label>Contar por</label><select id="osTipo">' + ["marca", "forn", "dep"].map(function (k) { return '<option value="' + k + '"' + (k === tp ? " selected" : "") + ">" + nomes[k] + "</option>"; }).join("") + "</select>" +
+          "<label>" + nomes[tp] + '</label><input id="osValor" list="osValores" autocomplete="off" placeholder="' + (op ? "Digite e escolha" : "Carregando a lista…") + '">' +
+          '<datalist id="osValores">' + (op ? (op[tp] || []).map(function (x) { return '<option value="' + esc(x[0]) + '">' + x[1] + " produtos</option>"; }).join("") : "") + "</datalist>" +
+          '<label>Lojas</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px">' + (op ? op.lojas.map(function (l) {
+            return '<label style="display:flex;gap:6px;align-items:center;font-weight:600;margin:0"><input type="checkbox" class="osLoja" value="' + esc(l[0]) + '"' + (l[0] === "001" ? "" : " checked") + ' style="width:18px;height:18px">' + esc(l[0] + " " + l[1]) + "</label>"; }).join("") : "") + "</div>" +
+          '<label>Prazo</label><input id="osPrazo" type="date">' +
+          '<div class="cn-acoes"><button class="pri" data-cn="oscriar">Abrir Ordem de Serviço</button></div>' +
+          "<small>Entram TODOS os produtos do cadastro dessa " + nomes[tp].toLowerCase() + ", até os fora de linha. Na loja, o aviso pisca na tela inicial até contar 100%.</small></div>";
+      }
+    }
+    if (!L.length) return h + '<div class="cn-vazio">' + (CN.mgr ? "Nenhuma Ordem de Serviço aberta." : "Nenhuma Ordem de Serviço para a sua loja. &#10004;") + "</div>";
+    return h + L.map(function (o) {
+      var enc = o.st === "encerrada";
+      var cab = '<h4 style="margin:0 0 2px">' + (enc ? "" : "&#128203; ") + esc(o.titulo) + (enc ? ' <small style="color:#667">(encerrada ' + esc(o.encEm) + ")</small>" : "") + "</h4>" +
+        "<small>" + o.total + " produtos · aberta " + esc(o.em || "") + (o.por ? " por " + esc(o.por) : "") + (o.prazo ? " · prazo " + osData(o.prazo) : "") + (o.atrasada ? ' · <b style="color:#b71c1c">ATRASADA</b>' : "") + "</small>";
+      if (CN.mgr) return '<div class="cn-card" style="border-left-color:' + (enc ? "#9e9e9e" : o.pct >= 100 ? "#2e7d32" : "#c62828") + '">' + cab +
+        '<div style="font-size:13px;margin:6px 0 2px"><b>Geral: ' + o.pct + "%</b></div>" + osBarra(o.pct) +
+        (o.lojas || []).map(function (l) { return '<div style="display:grid;grid-template-columns:minmax(0,1.3fr) 2fr 44px;gap:8px;align-items:center;font-size:12.5px;margin:3px 0"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+          esc(l.loja + " " + l.nome) + "</span>" + osBarra(l.pct) + '<b style="text-align:right;color:' + (l.pct >= 100 ? "#2e7d32" : "#14365f") + '">' + l.pct + "%</b></div>"; }).join("") +
+        (enc ? "" : '<div class="cn-acoes"><button data-cn="osabrir" data-v="' + esc(o.id) + '">Ver / contar por loja</button><button data-cn="osencerrar" data-v="' + esc(o.id) + '">Encerrar</button></div>') + "</div>";
+      return '<div class="cn-card" style="border-left-color:' + (o.pct >= 100 ? "#2e7d32" : "#c62828") + '">' + cab + osBarra(o.pct) +
+        '<div style="font-size:13px"><b>' + o.pct + "% contado</b> (" + o.feitos + " de " + o.total + ")</div>" +
+        '<div class="cn-acoes"><button class="pri" data-cn="osabrir" data-v="' + esc(o.id) + '">' + (o.pct >= 100 ? "Ver produtos" : "Contar agora") + "</button></div></div>"; }).join("");
+  }
+  function osCriarClique(b) {
+    var tp = (document.getElementById("osTipo") || {}).value || "marca", vl = ((document.getElementById("osValor") || {}).value || "").trim();
+    var lj = [].slice.call(document.querySelectorAll(".osLoja")).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+    var pz = (document.getElementById("osPrazo") || {}).value || "";
+    if (!vl) { toast("Escolha a marca / fornecedor / departamento"); return; } if (!lj.length) { toast("Escolha pelo menos uma loja"); return; }
+    b.disabled = true; b.textContent = "Abrindo…";
+    cnChamar("osCriar", [{ tipo: tp, valor: vl, lojas: lj, prazo: pz }], function (r) {
+      toast("Ordem de Serviço aberta: " + r.titulo + " (" + r.total + " produtos, " + r.lojas + " lojas)"); OSV.form = false; OSV.lista = null; cnDesenhar(); osCarregar();
+    }, function (e) { b.disabled = false; b.textContent = "Abrir Ordem de Serviço"; toast(String(e && e.message || e)); });
+  }
   function acGerar() {
     var lj = acLoja(); if (!lj) { toast("Escolha a loja"); return; }
     var de = (document.getElementById("acDe") || {}).value || "", ate = (document.getElementById("acAte") || {}).value || "";
@@ -4767,6 +4922,7 @@ window.PedidoPDF = (function () {
     var card = document.querySelector('[data-cdp="' + p + '"]'), bt = card && card.querySelector(somar ? ".cd-somar" : '[data-cn="cdenviar"]'); if (bt) { bt.disabled = true; bt.textContent = "Enviando…"; }
     cnChamar("contDiretaSalvar", [{ p: p, d: it.d || "", un: Number(un) || 0, cx: Number(cx) || 0, venc: v.venc || "", loja: CN.mgr ? loja : "", somar: somar ? 1 : 0 }], function (r) {
       CD.env[loja + "|" + p] = { q: r.q, em: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) };
+      if (typeof osDepoisContar === "function") osDepoisContar(p, loja);   // 02/12: % da OS na hora
       CD.vals[p] = {}; CD.relVelho = true; if (CD.rel) CD.rel.forEach(function (y) { if (y.loja === loja && y.p === p && y.st === "fila") y.st = "substituido"; });   // 25/11 (4): o relatório recarrega ao abrir; os cards continuam sabendo o que já foi
       toast((r.soma ? "Somado: " + num(r.soma.base) + " + " + num(r.soma.add) + " = " : "Contagem enviada: ") + num(r.q) + " UN" + (r.nomeLoja ? " · " + r.nomeLoja : "") + " → robô" + (r.validade ? " (validade registrada)" : ""));
       if (card) { var tmp = document.createElement("div"); tmp.innerHTML = cdCard(it.d ? it : { p: p, d: it.d || ("PLU " + p), q: r.emb, t: r.t }); card.parentNode.replaceChild(tmp.firstChild, card); }
@@ -4784,6 +4940,13 @@ window.PedidoPDF = (function () {
     if (k === "cdmaisres") { CD.lim += 40; cdRedesenharRes(); return true; }
     if (k === "cdrelfil") { CD.relFil = v || ""; cnDesenhar(); return true; }
     if (k === "acgerar") { acGerar(); return true; }
+    if (k === "osabrir") { OSV.aberta = v; OSV.it = null; OSV.lojaSel = ""; OSV.termo = ""; cnDesenhar(); return true; }
+    if (k === "osvoltar") { OSV.aberta = ""; OSV.it = null; OSV.lista = null; cnDesenhar(); return true; }
+    if (k === "osmais") { osCarregarItens(true); return true; }
+    if (k === "oscriar") { osCriarClique(b); return true; }
+    if (k === "osnova") { OSV.form = !OSV.form; if (OSV.form && !OSV.op) osOpcoes(); cnDesenhar(); return true; }
+    if (k === "osencerrar") { if (!confirm("Encerrar esta Ordem de Serviço? Ela sai da tela das lojas (mesmo quem não terminou).")) return true;
+      b.disabled = true; cnChamar("osEncerrar", [v], function () { toast("Ordem de Serviço encerrada"); OSV.lista = null; OSV.aberta = ""; cnDesenhar(); osCarregar(); }, function (e) { b.disabled = false; toast(String(e && e.message || e)); }); return true; }
     if (k === "acexcel") { acExcel(); return true; }
     if (k === "acgrupo") { AC.grupo = v; AC.dep = ""; AC.marca = ""; AC.itens = null; AC.arv = null; var bl = document.getElementById("acLista"); if (bl) bl.innerHTML = '<div class="carregando"><div class="giro"></div>Carregando…</div>'; cnDesenhar(); acCarregar(false); return true; }
     if (k === "acdep") { AC.dep = AC.dep === v ? "" : v; AC.marca = ""; AC.itens = null; acRedesenhar(); return true; }
@@ -4796,6 +4959,7 @@ window.PedidoPDF = (function () {
   function cdDigita(e) {
     var t = e.target;
     if (t.getAttribute && t.getAttribute("data-cdq") != null) { var p = t.getAttribute("data-cdq"), o = CD.vals[p] = CD.vals[p] || {}; o[t.getAttribute("data-k")] = t.value; cdAtualTot(p); return true; }
+    if (t.id === "osFiltro") { OSV.termo = t.value; clearTimeout(OSV.tb); OSV.tb = setTimeout(function () { osCarregarItens(false); }, 450); return true; }
     if (t.id === "acFiltro") { AC.termo = t.value.trim() ? t.value : ""; clearTimeout(AC.tb); AC.tb = setTimeout(function () { AC.ini = 0; acCarregar(false); }, 450); return true; }
     if (t.id === "cdBusca") { CD.termo = t.value; CD.lim = 40; clearTimeout(CD.tb); CD.tb = setTimeout(cdBuscar, 450); return true; }
     return false;
@@ -4807,6 +4971,8 @@ window.PedidoPDF = (function () {
     if (t.id === "cdLoja") { CD.lojaSel = t.value; cdRedesenharRes(); return; }
     if (t.id === "cdRelLoja") { CD.relLoja = t.value; cnDesenhar(); return; }
     if (t.id === "acLojaSel") { AC.lojaSel = t.value; AC.l = null; cnDesenhar(); return; }
+    if (t.id === "osLojaSel") { OSV.lojaSel = t.value; OSV.it = null; cnDesenhar(); return; }
+    if (t.id === "osTipo") { OSV.tipo = t.value; var iv = document.getElementById("osValor"); if (iv) iv.value = ""; cnDesenhar(); return; }
     if (t.id === "acDe") { AC.de = t.value; return; }
     if (t.id === "acAte") { AC.ate = t.value; return; }
   }
@@ -5851,7 +6017,8 @@ window.PedidoPDF = (function () {
     if (acao === "bloq") { avisoBloqueio(); return; }
     if (acao === "erros") { abrirErrosErp(); return; }
     if (acao === "expedicao") { EXP.aberto = null; abrirExpedicao(); return; }
-    if (acao === "contagem") { abrirContNova("app"); return; }   // 11/11: tela nova (listas, contagem, relatório, validade)
+    if (acao === "contagem") { abrirContNova("app"); return; }
+    if (acao.indexOf("os_") === 0) { CN.aba = "os"; OSV.aberta = acao.slice(3) || ""; OSV.it = null; OSV.lojaSel = ""; abrirContNova("app"); return; }   // 02/12   // 11/11: tela nova (listas, contagem, relatório, validade)
     if (acao === "analise") { if (!dados) { toast("Aguarde a lista de estoque carregar"); return; } abrirAnalise(); return; }
     if (acao === "consulta" || acao === "compra") { tela = acao; $("busca").value = ""; desenharLista(); window.scrollTo(0, 0); return; }
     if (!dados) { toast("Aguarde a lista de estoque carregar"); return; }
@@ -7197,7 +7364,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-01.1";
+  var VERSAO_APP = "2026-12-02.1";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
