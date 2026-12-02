@@ -4454,7 +4454,7 @@ window.PedidoPDF = (function () {
     var tl = document.getElementById("telaCont");
     if (!tl) {
       var st = document.createElement("style"); st.id = "cnCss";
-      st.textContent = "#telaCont{position:fixed;inset:0;top:var(--topoH,0px);z-index:93;background:var(--fundo);overflow:auto;-webkit-overflow-scrolling:touch}" +
+      st.textContent = "#telaLeitor{z-index:99 !important}#telaCont{position:fixed;inset:0;top:var(--topoH,0px);z-index:93;background:var(--fundo);overflow:auto;-webkit-overflow-scrolling:touch}" +
         "#telaCont .cn-topo{position:sticky;top:0;z-index:3;background:rgba(255,255,255,.95);border-bottom:1px solid var(--linha);box-shadow:0 6px 16px rgba(15,40,75,.06);padding:10px 14px;display:flex;align-items:center;gap:10px}" +
         "#telaCont .cn-topo b{font-size:17px;color:var(--marrom);display:block}#telaCont .cn-topo span{font-size:12px;color:var(--sub)}" +
         "#telaCont .cn-topo button{border:1px solid var(--linha);border-radius:9px;padding:9px 12px;background:var(--creme);color:var(--marrom);font-weight:700;font-size:14px;cursor:pointer}" +
@@ -4623,7 +4623,7 @@ window.PedidoPDF = (function () {
     if (CN.mgr) h += '<div class="cn-card" style="border-left-color:var(--ouro)"><label style="margin-top:0">Loja da contagem</label><select id="cdLoja"><option value="">Escolha a loja…</option>' +
       cnLojasTodas().map(function (c) { return '<option value="' + c + '"' + (c === CD.lojaSel ? " selected" : "") + ">" + esc(c + " " + cnNome(c)) + "</option>"; }).join("") + "</select></div>";
     if (CD.res === null && !CD.buscando) setTimeout(cdBuscar, 0);   // 1ª vez: carrega os fornecedores (e o produto vindo da Consulta)
-    h += '<div class="cn-card" style="border-left-color:var(--azul)"><input id="cdBusca" type="search" autocomplete="off" placeholder="Procure: nome, PLU, código de barras, marca ou fornecedor (% = todos)" value="' + esc(CD.termo) + '">' +
+    h += '<div class="cn-card" style="border-left-color:var(--azul)"><div style="display:flex;gap:6px;align-items:stretch"><input id="cdBusca" type="search" autocomplete="off" placeholder="Procure: nome, PLU, código de barras, marca ou fornecedor (% = todos)" value="' + esc(CD.termo) + '" style="flex:1;min-width:0;margin:0"><button type="button" data-cn="cnler" data-v="cdBusca" title="Ler código de barras com a câmera" style="flex:0 0 auto;display:flex;align-items:center;gap:6px;margin:0;padding:0 12px;border:0;border-radius:10px;background:#14365f;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer">' + ICO_EAN + 'Câmera</button></div>' +   // 02/12 (8): câmera ou leitor
       cdHtmlForn() +
       '<div class="cd-filtros">' + [["linha", "Linha"], ["fora", "Fora de linha"], ["todos", "Todos"]].map(function (o) { return '<button type="button" data-cn="cdlinha" data-v="' + o[0] + '" class="' + (CD.linha === o[0] ? "on" : "") + '">' + o[1] + "</button>"; }).join("") + "</div></div>";
     return h + '<div id="cdRes">' + cdHtmlRes() + "</div>";
@@ -4665,7 +4665,7 @@ window.PedidoPDF = (function () {
     if (!AC.l) { if (!AC.carr) setTimeout(function () { acCarregar(false); }, 0); return h + '<div class="carregando"><div class="giro"></div>Carregando…</div>'; }
     if (AC.l.semLoja) return h + '<div class="cn-vazio">Escolha a loja.</div>';
     h += '<div style="color:var(--sub);font-size:13px;margin:0 2px 8px">' + esc(AC.l.nomeLoja || "") + (AC.termo ? "" : " · <b>" + (AC.l.total || 0) + "</b> produtos com estoque negativo") + "</div>" +
-      '<input id="acFiltro" type="search" autocomplete="off" placeholder="Procurar nesta lista (nome, PLU, código de barras, marca, fornecedor)" value="' + esc(AC.termo) + '" style="margin:0 0 10px">';
+      '<div style="display:flex;gap:6px;align-items:stretch;margin:0 0 10px"><input id="acFiltro" type="search" autocomplete="off" placeholder="Procurar nesta lista (nome, PLU, código de barras, marca, fornecedor)" value="' + esc(AC.termo) + '" style="flex:1;min-width:0;margin:0"><button type="button" data-cn="cnler" data-v="acFiltro" title="Ler código de barras com a câmera" style="flex:0 0 auto;display:flex;align-items:center;gap:6px;margin:0;padding:0 12px;border:0;border-radius:10px;background:#14365f;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer">' + ICO_EAN + 'Câmera</button></div>';
     return h + '<div id="acLista">' + (AC.carr ? '<div class="carregando"><div class="giro"></div>Carregando…</div>' : acHtmlLista()) + "</div>";
   }
   function acCards(its) { return its.map(function (it) { var h = cdCard(it); if (it.e != null) h = h.replace("</small>", ' · <b style="color:#c62828">estoque no sistema: ' + num(it.e) + "</b></small>"); return it.v != null ? h.replace("</small>", " · <b>vendeu " + num(it.v) + " un em 30 dias</b></small>") : h; }).join(""); }
@@ -4703,7 +4703,7 @@ window.PedidoPDF = (function () {
     h += '<div style="color:var(--sub);font-size:13px;margin:0 2px 8px">Lista de ' + esc(AC.l.nomeLoja || "") + " · período " + esc(String(r.de || "").split("-").reverse().join("/")) + " a " + esc(String(r.ate || "").split("-").reverse().join("/")) + " · gerada " + esc(r.em || "") + (r.por ? " por " + esc(r.por) : "") + "</div>" +
       '<div class="cd-filtros" style="margin:0 0 8px">' + [["com", "Com venda nos últimos 30 dias (" + (r.nCom || 0) + ")"], ["sem", "Sem venda (" + (r.nSem || 0) + ")"]].map(function (o) {
         return '<button type="button" data-cn="acgrupo" data-v="' + o[0] + '" class="' + (AC.grupo === o[0] ? "on" : "") + '">' + o[1] + "</button>"; }).join("") + "</div>" +
-      '<input id="acFiltro" type="search" autocomplete="off" placeholder="Procurar nesta lista (nome, PLU, código de barras, marca, fornecedor)" value="' + esc(AC.termo) + '" style="margin:0 0 10px">';
+      '<div style="display:flex;gap:6px;align-items:stretch;margin:0 0 10px"><input id="acFiltro" type="search" autocomplete="off" placeholder="Procurar nesta lista (nome, PLU, código de barras, marca, fornecedor)" value="' + esc(AC.termo) + '" style="flex:1;min-width:0;margin:0"><button type="button" data-cn="cnler" data-v="acFiltro" title="Ler código de barras com a câmera" style="flex:0 0 auto;display:flex;align-items:center;gap:6px;margin:0;padding:0 12px;border:0;border-radius:10px;background:#14365f;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer">' + ICO_EAN + 'Câmera</button></div>';
     return h + '<div id="acLista">' + (AC.carr ? '<div class="carregando"><div class="giro"></div>Carregando…</div>' : acHtmlLista()) + "</div>";
   }
   /* 26/11 (Marcelo): ZERAR itens SEM VENDA. 1º toque = o app conta quantos (só estoque ≠ 0 no sistema);
@@ -4765,24 +4765,37 @@ window.PedidoPDF = (function () {
     if (!pend.length) { if (m) m.remove(); return; }
     var cont = document.getElementById("telaCont");
     if (m || (cont && !cont.hidden && CN.aba === "os")) return;   // 02/12 (4): a Contagem fechada fica só ESCONDIDA
+    if (OSV.depois || !osNaInicio()) return;   // 02/12 (8): só na tela inicial; "Fazer depois" libera até sair e voltar ao início (ou abrir o app de novo)
     m = document.createElement("div"); m.id = "osModal";
     m.setAttribute("style", "position:fixed;inset:0;z-index:99997;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px");
     m.innerHTML = '<div class="os-alerta">' +
       '<div style="display:flex;align-items:center;gap:12px;margin:0 0 10px"><span class="os-ico">!</span><b style="font-size:19px;line-height:1.2">Contagem de estoque para fazer</b></div>' +
-      '<div style="font-size:14px;line-height:1.4;color:#d7d7d7;margin:0 0 14px">A administração abriu uma Ordem de Serviço para a sua loja. <b style="color:#fff">O app fica bloqueado até a loja iniciar a contagem.</b></div>' +
+      '<div style="font-size:14px;line-height:1.4;color:#d7d7d7;margin:0 0 14px">A administração abriu uma Ordem de Serviço para a sua loja. <b style="color:#fff">Toque em INICIAR CONTAGEM para começar agora ou em FAZER DEPOIS para usar o app.</b> O aviso volta sempre que abrir o app ou voltar ao início.</div>' +
       pend.map(function (o) {
         return '<div style="border-top:1px solid #444;padding:12px 0 2px">' +
           '<b style="display:block;font-size:17px;color:#ff6b6b;margin:0 0 4px">' + esc(o.titulo) + "</b>" +
           '<div style="font-size:14px;color:#e0e0e0">' + o.total + " produtos" + (o.prazo ? ' · prazo <b style="color:#fff">' + osData(o.prazo) + "</b>" + (o.atrasada ? ' <b style="color:#ff6b6b">ATRASADA</b>' : "") : "") + "</div>" +
-          '<button type="button" data-osfazer="' + esc(o.id) + '" style="display:block;width:100%;margin-top:12px;padding:16px 12px;border:0;border-radius:12px;background:#e53935;color:#fff;font-size:18px;font-weight:900;letter-spacing:.4px;cursor:pointer">INICIAR CONTAGEM</button></div>';
+          '<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:12px">' +
+          '<button type="button" data-osdepois="1" style="padding:15px 8px;border:1px solid #777;border-radius:12px;background:#3a3a3a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">FAZER DEPOIS</button>' +
+          '<button type="button" data-osfazer="' + esc(o.id) + '" style="padding:15px 8px;border:0;border-radius:12px;background:#e53935;color:#fff;font-size:16px;font-weight:900;letter-spacing:.3px;cursor:pointer">INICIAR CONTAGEM</button></div></div>';
       }).join("") +
       '</div>';
     document.body.appendChild(m);
     m.addEventListener("click", function (e) {
       var f = e.target.closest("[data-osfazer]"), d = e.target.closest("[data-osdepois]");
       if (f) { m.remove(); irPara("os_" + f.getAttribute("data-osfazer")); }
+      if (d) { m.remove(); OSV.depois = true; OSV.saiu = false; }   // 02/12 (8): libera o app
     });
   }
+  /** 02/12 (8): está na TELA INICIAL? (nenhuma tela por cima: contagem, pedido, consulta, expedição, login…) */
+  function osNaInicio() {
+    if (typeof tela !== "undefined" && tela !== "inicio") return false;
+    return ![].some.call(document.querySelectorAll('[id^="tela"]'), function (e) { return !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden"; });
+  }
+  // 02/12 (8): "Fazer depois" vale até a pessoa sair do início e VOLTAR (ou reabrir o app): aí o aviso aparece de novo
+  setInterval(function () { if (typeof OSV === "undefined" || !OSV || !OSV.depois) return;
+    if (!osNaInicio()) OSV.saiu = true; else if (OSV.saiu) { OSV.depois = false; OSV.saiu = false; osModal(); } }, 1000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && typeof OSV !== "undefined" && OSV && OSV.depois) { OSV.depois = false; OSV.saiu = false; osModal(); } });
   setInterval(function () { if (typeof OSV !== "undefined" && OSV && OSV.lista && !OSV.lista.mgr) { if (Date.now() - OSV.ts > 120000) osCarregar(); else osModal(); } }, 5000);
   /** Tela inicial: loja = cada OS aberta PISCANDO até 100%; Administração = resumo (sem piscar). */
   function osBanner() {
@@ -4845,7 +4858,7 @@ window.PedidoPDF = (function () {
       h += '<div class="cn-card" style="border-left-color:#c62828"><h4 style="margin:0 0 4px">&#128203; ' + esc(it.titulo) + "</h4><small>" + esc(it.nomeLoja || "") + "</small>" +
         '<div id="osProg" style="font-size:13px;margin-top:4px">' + osHtmlProg(it) + "</div>" +
         '<small style="display:block;margin-top:4px">Conte cada produto e toque em ENVIAR CONTAGEM. O aviso da tela inicial só para quando chegar a 100%.</small></div>' +
-        '<input id="osFiltro" type="search" autocomplete="off" placeholder="Procurar nesta OS (nome, PLU, código de barras)" value="' + esc(OSV.termo) + '" style="margin:0 0 10px">';
+        '<div style="display:flex;gap:6px;align-items:stretch;margin:0 0 10px"><input id="osFiltro" type="search" autocomplete="off" placeholder="Procurar nesta OS (nome, PLU, código de barras)" value="' + esc(OSV.termo) + '" style="flex:1;min-width:0;margin:0"><button type="button" data-cn="cnler" data-v="osFiltro" title="Ler código de barras com a câmera" style="flex:0 0 auto;display:flex;align-items:center;gap:6px;margin:0;padding:0 12px;border:0;border-radius:10px;background:#14365f;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer">' + ICO_EAN + 'Câmera</button></div>';
       return h + '<div id="osItens">' + (OSV.carr ? '<div class="carregando"><div class="giro"></div>Carregando…</div>' : osHtmlItens()) + "</div>";
     }
     // ---- lista das OS ----
@@ -5036,6 +5049,8 @@ window.PedidoPDF = (function () {
     if (k === "cdmaisres") { CD.lim += 40; cdRedesenharRes(); return true; }
     if (k === "cdrelfil") { CD.relFil = v || ""; cnDesenhar(); return true; }
     if (k === "acgerar") { acGerar(); return true; }
+    // 02/12 (8): CÂMERA lê o código de barras e põe na busca (o leitor de mão já digita direto no campo)
+    if (k === "cnler") { abrirLeitor(function (c) { var i = document.getElementById(v); if (!i) return; i.value = c; i.dispatchEvent(new Event("input", { bubbles: true })); }); return true; }
     if (k === "osabrir") { OSV.aberta = v; OSV.it = null; OSV.lojaSel = ""; OSV.termo = ""; cnDesenhar(); return true; }
     if (k === "osvoltar") { OSV.aberta = ""; OSV.it = null; OSV.lista = null; cnDesenhar(); return true; }
     if (k === "osmais") { osCarregarItens(true); return true; }
@@ -7470,7 +7485,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-02.7";
+  var VERSAO_APP = "2026-12-02.8";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
