@@ -4890,12 +4890,33 @@ window.PedidoPDF = (function () {
         '<div style="font-size:13px;margin:6px 0 2px"><b>Geral: ' + o.pct + "%</b></div>" + osBarra(o.pct) +
         (o.lojas || []).map(function (l) { return '<div style="display:grid;grid-template-columns:minmax(0,1.3fr) 2fr 44px;gap:8px;align-items:center;font-size:12.5px;margin:3px 0"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
           esc(l.loja + " " + l.nome) + "</span>" + osBarra(l.pct) + '<b style="text-align:right;color:' + (l.pct >= 100 ? "#2e7d32" : "#14365f") + '">' + l.pct + "%</b></div>"; }).join("") +
-        '<div class="cn-acoes"><button class="pri" data-cn="osanalise" data-v="' + esc(o.id) + '">' + (enc ? "Ver análise" : "Acompanhar contagem") + "</button>" + (enc ? "" : '<button data-cn="osencerrar" data-v="' + esc(o.id) + '">Encerrar</button>') + "</div>" + "</div>";
+        '<div class="cn-acoes"><button class="pri" data-cn="osanalise" data-v="' + esc(o.id) + '">' + (enc ? "Ver análise" : "Acompanhar contagem") + "</button>" + (enc ? "" : '<button data-cn="osencerrar" data-v="' + esc(o.id) + '">Encerrar</button>') +
+          '<button data-cn="osexcluir" data-v="' + esc(o.id) + '" style="color:#b71c1c;border-color:#f0b4b4">Excluir</button>' + "</div>" +
+        (OSV.exc === o.id ? '<div style="margin-top:10px;padding:10px 12px;background:#fdecec;border:1px solid #f0b4b4;border-radius:10px">' +   // 02/12 (9): excluir com senha
+          '<b style="color:#b71c1c">Excluir esta Ordem de Serviço do app?</b><small style="display:block;margin:4px 0 8px;color:#5a2020">Ela some do app para todos. As contagens e o que o robô já ajustou no ERP <b>não</b> são desfeitos.</small>' +
+          '<label style="margin:0">Senha de Administração ou Diretoria</label><input id="osExcSenha" type="password" autocomplete="current-password" style="margin:4px 0 8px">' +
+          '<div class="cn-acoes" style="margin:0"><button data-cn="osexcnao">Cancelar</button><button class="pri" data-cn="osexcsim" data-v="' + esc(o.id) + '" style="background:#c62828">Excluir</button></div></div>' : "") + "</div>";
       return '<div class="cn-card" style="border-left-color:' + (o.pct >= 100 ? "#2e7d32" : "#c62828") + '">' + cab + osBarra(o.pct) +
         '<div style="font-size:13px"><b>' + o.pct + "% contado</b> (" + o.feitos + " de " + o.total + ")</div>" +
         '<div class="cn-acoes"><button class="pri" data-cn="osabrir" data-v="' + esc(o.id) + '">' + (o.pct >= 100 ? "Ver produtos" : "Contar agora") + "</button></div></div>"; }).join("");
   }
   /** 02/12 (2): ANÁLISE da OS (Administração/Diretoria): situação de cada loja, %, 1ª e última contagem, diferenças. */
+  /** 02/12 (9): situação do AJUSTE no ERP (robô) - por loja e por produto */
+  function osAjLinha(aj) {
+    if (!aj) return "";
+    var p = [], dem = aj.dig && aj.pegoTs && Date.now() - aj.pegoTs > 30 * 60000;
+    if (aj.ok) p.push('<b style="color:#1b5e20">&#10004; ' + aj.ok + (aj.ok === 1 ? " ajustado" : " ajustados") + " no ERP</b>" + (aj.okEm ? " (último " + esc(aj.okEm) + ")" : ""));
+    if (aj.dig) p.push('<b style="color:#1565c0">&#9000; robô digitando ' + aj.dig + "</b>" + (aj.pego ? " (pegou " + esc(aj.pego) + ")" : "") + (dem ? ' <b style="color:#e65100">· demorando: confira o robô de ajuste</b>' : ""));
+    if (aj.fila) p.push('<b style="color:#8a6d00">&#9203; ' + aj.fila + " esperando o robô</b>");
+    if (aj.erro) p.push('<b style="color:#b71c1c">&#9888; ' + aj.erro + " com erro no robô</b>" + (aj.msg ? ": " + esc(String(aj.msg).slice(0, 90)) : ""));
+    if (!p.length) return "";
+    return '<div style="font-size:12.5px;margin-top:5px;padding:6px 8px;background:#f5f8fc;border-radius:8px;line-height:1.5"><b style="color:#14365f">Ajuste no ERP:</b> ' + p.join(" · ") + "</div>";
+  }
+  function osAjSelo(x) {
+    var s = { ok: ["&#10004; ajustado no ERP", "#1b5e20"], dig: ["&#9000; robô digitando", "#1565c0"], fila: ["&#9203; esperando o robô", "#8a6d00"], erro: ["&#9888; erro no robô", "#b71c1c"] }[x.aj];
+    if (!s) return "";
+    return '<b style="display:block;color:' + s[1] + ';font-size:11.5px">' + s[0] + (x.aj === "ok" && x.ajEm ? " " + esc(x.ajEm) : "") + (x.aj === "erro" && x.ajMsg ? ": " + esc(String(x.ajMsg).slice(0, 70)) : "") + "</b>";
+  }
   function osHtmlAnalise() {
     var a = OSV.an, h = '<div style="display:flex;gap:8px;margin:0 0 10px"><button type="button" class="cn-bt" data-cn="osanvoltar">&#8592; Ordens de Serviço</button><button type="button" class="cn-bt" data-cn="osanatual">&#8635; Atualizar</button></div>';
     if (!a) { if (!OSV.anIndo) { OSV.anIndo = true; cnChamar("osAnalise", [{ id: OSV.analise }], function (r) { OSV.anIndo = false; OSV.an = r; cnDesenhar(); }, function (e) { OSV.anIndo = false; toast(String(e && e.message || e)); }); }
@@ -4917,7 +4938,7 @@ window.PedidoPDF = (function () {
         else {
           det = (d.contados.length ? '<div style="font-weight:800;margin:10px 0 4px;font-size:13px">Contados (' + d.contados.length + ") · maiores diferenças primeiro</div>" +
             d.contados.slice(0, 80).map(function (x) { var dc = x.dif == null ? "#667" : x.dif === 0 ? "#2e7d32" : x.dif < 0 ? "#b71c1c" : "#1565c0";
-              return '<div style="display:grid;grid-template-columns:1fr auto;gap:8px;font-size:12.5px;border-top:1px solid #eee;padding:5px 0"><span>' + esc(x.d) + '<small style="display:block;color:#667">PLU ' + esc(x.p) + " · " + esc(x.em || "") + (x.por ? " · " + esc(x.por) : "") + "</small></span>" +
+              return '<div style="display:grid;grid-template-columns:1fr auto;gap:8px;font-size:12.5px;border-top:1px solid #eee;padding:5px 0"><span>' + esc(x.d) + '<small style="display:block;color:#667">PLU ' + esc(x.p) + " · " + esc(x.em || "") + (x.por ? " · " + esc(x.por) : "") + "</small>" + osAjSelo(x) + "</span>" +
                 '<span style="text-align:right;white-space:nowrap">contou <b>' + num(x.q) + "</b>" + (x.sis != null ? '<small style="display:block">sistema ' + num(x.sis) + ' · <b style="color:' + dc + '">' + (x.dif === 0 ? "igual" : sinal(x.dif)) + "</b></small>" : "") + "</span></div>"; }).join("") : "") +
             (d.faltam.length ? '<div style="font-weight:800;margin:10px 0 4px;font-size:13px;color:#b71c1c">Faltam contar (' + d.faltam.length + ")</div>" +
               '<div style="font-size:12.5px;line-height:1.5">' + d.faltam.slice(0, 60).map(function (x) { return esc(x.d) + ' <small style="color:#667">(' + esc(x.p) + ")</small>"; }).join("<br>") + (d.faltam.length > 60 ? "<br><small>+ " + (d.faltam.length - 60) + " produtos</small>" : "") + "</div>" : '<div style="color:#1b5e20;font-weight:800;margin-top:8px">Todos os produtos contados &#10004;</div>');
@@ -4926,7 +4947,7 @@ window.PedidoPDF = (function () {
       return '<div class="cn-card" style="border-left-color:' + c[1] + '"><button type="button" data-cn="osanloja" data-v="' + esc(l.loja) + '" style="all:unset;display:block;width:100%;cursor:pointer">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + esc(l.loja + " " + l.nome) + '</b><span style="background:' + c[2] + ";color:" + c[1] + ';font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;white-space:nowrap">' + c[0] + "</span></div>" +
         osBarra(l.pct) + '<div style="font-size:13px"><b>' + l.pct + "%</b> · " + l.feitos + " de " + l.total + " contados" + (l.difs ? ' · <b style="color:#b71c1c">' + l.difs + " com diferença</b> (saldo " + sinal(l.saldo) + " un)" : l.feitos ? ' · <span style="color:#2e7d32">sem diferença</span>' : "") + "</div>" +
-        (l.feitos ? '<small style="display:block;color:#667;margin-top:2px">1ª contagem ' + esc(l.ini) + " · última " + esc(l.ult) + (l.por ? " por " + esc(l.por) : "") + "</small>" : '<small style="display:block;color:#b71c1c;margin-top:2px">Ainda não começou</small>') +
+        (l.feitos ? '<small style="display:block;color:#667;margin-top:2px">1ª contagem ' + esc(l.ini) + " · última " + esc(l.ult) + (l.por ? " por " + esc(l.por) : "") + "</small>" : '<small style="display:block;color:#b71c1c;margin-top:2px">Ainda não começou</small>') + osAjLinha(l.aj) +
         '<small style="display:block;color:#1565c0;margin-top:4px">' + (ab ? "&#9650; fechar" : "&#9660; ver produtos desta loja") + "</small></button>" + det + "</div>";
     }).join("");
     return h;
@@ -5061,6 +5082,12 @@ window.PedidoPDF = (function () {
       cnChamar("osAnalise", [{ id: OSV.analise, loja: v }], function (r) { if (OSV.anLoja === v) { OSV.anDet = r; cnDesenhar(); } }); return true; }
     if (k === "osanatual") { OSV.an = null; OSV.anDet = null; cnDesenhar(); if (OSV.anLoja) { var lv = OSV.anLoja; cnChamar("osAnalise", [{ id: OSV.analise, loja: lv }], function (r) { if (OSV.anLoja === lv) { OSV.anDet = r; cnDesenhar(); } }); } return true; }
     if (k === "oscriar") { osCriarClique(b); return true; }
+    if (k === "osexcluir") { OSV.exc = OSV.exc === v ? "" : v; cnDesenhar(); var se = document.getElementById("osExcSenha"); if (se) se.focus(); return true; }
+    if (k === "osexcnao") { OSV.exc = ""; cnDesenhar(); return true; }
+    if (k === "osexcsim") { var sx = document.getElementById("osExcSenha"), sv = sx ? sx.value : "";
+      if (!sv) { toast("Digite a senha de Administração ou Diretoria"); if (sx) sx.focus(); return true; }
+      b.disabled = true; cnChamar("osExcluir", [{ id: v, senha: sv }], function (r) { toast("Ordem de Serviço excluída do app" + (r && r.titulo ? ": " + r.titulo : "")); OSV.exc = ""; OSV.lista = null; OSV.aberta = ""; OSV.analise = ""; cnDesenhar(); osCarregar(); },
+        function (e) { b.disabled = false; if (sx) { sx.value = ""; sx.focus(); } toast(String(e && e.message || e)); }); return true; }
     if (k === "osnova") { OSV.form = !OSV.form; if (OSV.form && !OSV.op) osOpcoes(); cnDesenhar(); return true; }
     if (k === "osencerrar") { if (!confirm("Encerrar esta Ordem de Serviço? Ela sai da tela das lojas (mesmo quem não terminou).")) return true;
       b.disabled = true; cnChamar("osEncerrar", [v], function () { toast("Ordem de Serviço encerrada"); OSV.lista = null; OSV.aberta = ""; cnDesenhar(); osCarregar(); }, function (e) { b.disabled = false; toast(String(e && e.message || e)); }); return true; }
@@ -7485,7 +7512,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-02.8";
+  var VERSAO_APP = "2026-12-02.9";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
