@@ -4764,7 +4764,7 @@ window.PedidoPDF = (function () {
     var m = document.getElementById("osModal");
     if (!pend.length) { if (m) m.remove(); return; }
     var cont = document.getElementById("telaCont");
-    if (m || (cont && CN.aba === "os")) return;
+    if (m || (cont && !cont.hidden && CN.aba === "os")) return;   // 02/12 (4): a Contagem fechada fica só ESCONDIDA
     m = document.createElement("div"); m.id = "osModal";
     m.setAttribute("style", "position:fixed;inset:0;z-index:99997;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px");
     m.innerHTML = '<div class="os-alerta">' +
@@ -7448,7 +7448,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-02.5";
+  var VERSAO_APP = "2026-12-02.6";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
