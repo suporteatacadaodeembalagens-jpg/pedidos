@@ -5070,6 +5070,9 @@ window.PedidoPDF = (function () {
     if (k === "cdmaisres") { CD.lim += 40; cdRedesenharRes(); return true; }
     if (k === "cdrelfil") { CD.relFil = v || ""; cnDesenhar(); return true; }
     if (k === "acgerar") { acGerar(); return true; }
+    if (k === "cdrefazer") { b.disabled = true; cnChamar("contDiretaRefazer", [{ loja: CD.relLoja || "" }], function (r) {   // 02/12 (10)
+        toast((r.n ? r.n + (r.n === 1 ? " ajuste voltou" : " ajustes voltaram") + " para a fila do robô" : "Nenhum ajuste voltou para a fila") + (r.recontados ? " · " + r.recontados + " já tinham sido recontados (vale a nova)" : ""));
+        CD.relVelho = true; cnDesenhar(); }, function (e) { b.disabled = false; toast(String(e && e.message || e)); }); return true; }
     // 02/12 (8): CÂMERA lê o código de barras e põe na busca (o leitor de mão já digita direto no campo)
     if (k === "cnler") { abrirLeitor(function (c) { var i = document.getElementById(v); if (!i) return; i.value = c; i.dispatchEvent(new Event("input", { bubbles: true })); }); return true; }
     if (k === "osabrir") { OSV.aberta = v; OSV.it = null; OSV.lojaSel = ""; OSV.termo = ""; cnDesenhar(); return true; }
@@ -5133,7 +5136,11 @@ window.PedidoPDF = (function () {
     var l = base.filter(function (x) { return !CD.relFil || x.st === CD.relFil; });
     var h = (CN.mgr ? '<select id="cdRelLoja" style="max-width:320px;margin:0 0 8px"><option value="">Todas as lojas</option>' + cnLojasTodas().map(function (c) { return '<option value="' + c + '"' + (c === CD.relLoja ? " selected" : "") + ">" + esc(c + " " + cnNome(c)) + "</option>"; }).join("") + "</select>" : "") +
       '<div class="cd-filtros" style="margin:0 0 10px"><button type="button" data-cn="cdrelfil" data-v="" class="' + (!CD.relFil ? "on" : "") + '">Todas (' + base.length + ")</button>" +
-      Object.keys(CD_ST).map(function (k) { var s = CD_ST[k]; return '<button type="button" data-cn="cdrelfil" data-v="' + k + '" class="' + (CD.relFil === k ? "on" : "") + '" style="' + (CD.relFil === k ? "" : "border-color:" + s[1] + ";color:" + s[1]) + '">' + s[0] + " (" + (cont[k] || 0) + ")</button>"; }).join("") + "</div>";
+      Object.keys(CD_ST).map(function (k) { var s = CD_ST[k]; return '<button type="button" data-cn="cdrelfil" data-v="' + k + '" class="' + (CD.relFil === k ? "on" : "") + '" style="' + (CD.relFil === k ? "" : "border-color:" + s[1] + ";color:" + s[1]) + '">' + s[0] + " (" + (cont[k] || 0) + ")</button>"; }).join("") + "</div>" +
+      // 02/12 (10): ajustes com ERRO (ex.: o ERP travou) voltam para a fila do robô
+      (CN.mgr && cont.erro ? '<div style="margin:0 0 10px;padding:8px 10px;background:#fdecea;border:1px solid #f0b4b4;border-radius:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">' +
+        '<small style="color:#b71c1c"><b>' + cont.erro + (cont.erro === 1 ? " ajuste deu erro" : " ajustes deram erro") + "</b> no robô" + (CD.relLoja ? " nesta loja" : "") + ". Se foi o ERP que travou, mande de novo: o robô refaz.</small>" +
+        '<button type="button" class="cn-bt" data-cn="cdrefazer" style="background:#c62828;color:#fff;border-color:#c62828">&#8635; Mandar de novo para o robô</button></div>' : "");
     if (!l.length) return h + '<div class="cn-vazio">Nenhuma contagem' + (CD.relFil ? " nesse filtro" : " ainda") + ".</div>";
     return h + '<div class="cn-tabwrap"><table><tr><th>Produto</th>' + (CN.mgr ? "<th>Loja</th>" : "") + '<th class="n">Contado</th>' + (CN.mgr ? '<th class="n">Sistema</th><th class="n">Dif.</th>' : "")   /* 25/11: sem R$ */ + "<th>Quem / quando</th><th>Situação</th></tr>" +
       l.slice(0, 600).map(function (x) { var s = CD_ST[x.st] || [x.st || "—", "#5d6b7c", "#eef1f5"], det = (x.cx ? num(x.un) + " UN + " + num(x.cx) + " " + esc(x.t || "CX") : "") + (x.soma ? (x.cx ? " · " : "") + "somado: " + num(x.soma.base) + " + " + num(x.soma.add) : "");
@@ -7512,7 +7519,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-02.9";
+  var VERSAO_APP = "2026-12-02.10";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
