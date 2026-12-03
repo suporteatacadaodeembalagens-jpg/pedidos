@@ -2067,7 +2067,7 @@ window.PedidoPDF = (function () {
       "#telaTotem .tt-topo{display:flex;align-items:center;gap:2.4vmin;width:min(94vw,1100px);text-align:left}#telaTotem .tt-tlogo{width:max(64px,11vmin);background:#fff;border-radius:2vmin;padding:.8vmin;flex:0 0 auto}" +
       "#telaTotem .tt-tnome{display:flex;flex-direction:column;gap:.4vmin;min-width:0}#telaTotem .tt-tnome b{font-size:clamp(20px,4vmin,38px);line-height:1.1}#telaTotem .tt-tnome span{font-size:clamp(16px,3vmin,28px);font-weight:800;color:#ffe082}#telaTotem .tt-tnome small{font-size:clamp(13px,2.3vmin,20px);opacity:.85;line-height:1.3}" +
       "#telaTotem .tt-topo.grande{flex-direction:column;text-align:center;width:auto}#telaTotem .tt-topo.grande .tt-tlogo{width:min(34vmin,280px);padding:1.6vmin;border-radius:3vmin;box-shadow:0 1.5vmin 4vmin rgba(0,0,0,.3)}#telaTotem .tt-topo.grande .tt-tnome{align-items:center}" +
-      "#telaTotem .tt-topo.grande .tt-tnome b{font-size:clamp(24px,5vmin,46px)}" +
+      "#telaTotem .tt-topo.grande .tt-tnome b{font-size:clamp(24px,5vmin,46px)}#telaTotem .tt-pg{min-height:100%;display:flex;flex-direction:column;align-items:center}#telaTotem .tt-pg>.tt-topo{margin:1vmin auto 0;width:94%;max-width:1100px}#telaTotem{overflow-x:hidden}#telaTotem .tt-pg>.tt-wrap{flex:1 1 auto;min-height:0;width:100%}#telaTotem .tt-tnome span i{font-style:normal;font-weight:600;color:#fff;opacity:.9;font-size:.8em}" +
       "@media (orientation:landscape) and (min-width:700px){#telaTotem .tt-det .tt-topo .tt-tlogo{width:max(56px,10vh)}#telaTotem .tt-det .tt-tnome b{font-size:clamp(18px,3.6vh,32px)}#telaTotem .tt-det .tt-tnome span{font-size:clamp(14px,2.8vh,24px)}#telaTotem .tt-det .tt-tnome small{font-size:clamp(12px,2.1vh,18px)}}" +
       "#telaLeitor{z-index:99999 !important}";
     document.head.appendChild(st);
@@ -2088,8 +2088,8 @@ window.PedidoPDF = (function () {
   function totTopo(grande) {
     var lg = (document.getElementById("logoMini") || {}).src || "", s = sessaoTot || {};
     return '<div class="tt-topo' + (grande ? " grande" : "") + '">' + (lg ? '<img class="tt-tlogo" src="' + esc(lg) + '" alt="">' : "") +
-      '<div class="tt-tnome"><b>Atacadão de Embalagens</b><span>Loja ' + esc(s.nomeLoja || "") + "</span>" +
-      (s.endereco ? "<small>" + esc(s.endereco) + (s.telefone ? " · " + esc(s.telefone) : "") + "</small>" : "") + "</div></div>";
+      '<div class="tt-tnome"><b>Atacadão de Embalagens</b><span>Loja ' + esc(s.nomeLoja || "") +   /* 03/12 (4): endereço junto da loja */
+      (s.endereco ? "<i> · " + esc(s.endereco) + (s.telefone ? " · " + esc(s.telefone) : "") + "</i>" : "") + "</span></div></div>";
   }
   function totDesenhar() {
     var el = document.getElementById("telaTotem"); if (!el) return;
@@ -2109,11 +2109,11 @@ window.PedidoPDF = (function () {
         return '<button type="button" class="tt-item" data-tt="sel" data-i="' + i + '"><span>' + esc(x.d) + '</span><b style="color:#c62828;white-space:nowrap">' + reais(x.preco) + "</b></button>"; }).join("") + "</div>" +
         '<div class="tt-acoes"><button type="button" class="tt-bt tt-br" data-tt="outro">&#8592; Voltar</button></div></div>';
     } else {   // início
-      h = '<div class="tt-wrap tt-ini"><div class="tt-marca">' + totTopo(true) + "<h1>Consulte o preço</h1></div>" +
+      h = '<div class="tt-pg">' + totTopo() + '<div class="tt-wrap tt-ini"><div class="tt-marca"><h1>Consulte o preço</h1></div>' +   /* 03/12 (4): logo + loja no alto */
         '<div class="tt-acoes"><button type="button" class="tt-bt tt-am" data-tt="ler">&#128247; Ler código de barras</button>' +
         '<input id="totBusca" class="tt-in" type="search" autocomplete="off" inputmode="none" placeholder="Toque aqui para digitar" enterkeyhint="search">' +
         '<button type="button" class="tt-bt tt-br" data-tt="buscar">' + (TOT.buscando ? "Procurando…" : "&#128269; Procurar") + "</button>" +
-        (TOT.msg ? '<div class="tt-msg">' + esc(TOT.msg) + "</div>" : '<div class="tt-dica">Ou passe o código de barras no leitor</div>') + "</div></div>";
+        (TOT.msg ? '<div class="tt-msg">' + esc(TOT.msg) + "</div>" : '<div class="tt-dica">Ou passe o código de barras no leitor</div>') + "</div></div></div>";
     }
     el.innerHTML = h + '<button type="button" class="tt-sair" data-tt="sair">sair</button>';
     var i = document.getElementById("totBusca"); if (i) setTimeout(function () { try { i.focus(); } catch (e) {} }, 50);   // leitor de mão digita aqui
@@ -7730,7 +7730,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.10";
+  var VERSAO_APP = "2026-12-03.11";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
