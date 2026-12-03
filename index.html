@@ -2077,7 +2077,17 @@ window.PedidoPDF = (function () {
     var el = document.getElementById("telaTotem");
     if (!el) { el = document.createElement("div"); el.id = "telaTotem"; document.body.appendChild(el); el.addEventListener("click", totClique); el.addEventListener("keydown", totTecla);
       ["pointerdown", "keydown"].forEach(function (ev) { el.addEventListener(ev, function () { TOT.t = Date.now(); }, true); }); }
-    TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar();
+    TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar(); totInfo();
+  }
+  /* 03/12 (5): endereço da loja já na tela inicial (pede ao servidor quando o totem abre) */
+  function totInfo() {
+    if (!sessaoTot) return;
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r || !r.info || !sessaoTot || (r.info.endereco === sessaoTot.endereco && r.info.telefone === sessaoTot.telefone)) return;
+      sessaoTot.endereco = r.info.endereco || ""; sessaoTot.telefone = r.info.telefone || ""; LS.set("sessao", sessaoTot);
+      var i = document.getElementById("totBusca"), v = i ? i.value : "";   // não apaga o que a pessoa já digitou
+      if (!TOT.buscando && document.getElementById("telaTotem")) { totDesenhar(); i = document.getElementById("totBusca"); if (i && v) i.value = v; }
+    }).withFailureHandler(function () {}).totemConsulta(sessaoTot.token, "");
   }
   // 03/12 (3): o teclado da tela só abre quando a pessoa TOCA no campo (antes abria sozinho com o foco do leitor)
   document.addEventListener("pointerdown", function (e) {
@@ -7730,7 +7740,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.11";
+  var VERSAO_APP = "2026-12-03.12";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
