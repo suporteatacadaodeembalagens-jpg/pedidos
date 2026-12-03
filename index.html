@@ -4592,7 +4592,8 @@ window.PedidoPDF = (function () {
   }
   function cdCard(it) {
     var p = it.p, v = CD.vals[p] || {}, emb = Number(it.q) || 0, temCx = emb > 1, tipo = it.t && it.t !== "UN" ? it.t : "CX", s = cdSit(p);
-    var cab = '<h4>' + esc(it.d || ("PLU " + p)) + "</h4><small>PLU " + esc(p) + (it.m ? " · " + esc(it.m) : "") + (temCx ? " · " + esc(tipo) + " c/ " + num(emb) + " un" : "") + "</small>";
+    var cab = '<h4>' + esc(it.d || ("PLU " + p)) + "</h4><small>PLU " + esc(p) + (it.m ? " · " + esc(it.m) : "") + (temCx ? " · " + esc(tipo) + " c/ " + num(emb) + " un" : "") + "</small>" +
+      (it.lq ? '<small style="display:block;color:#1565c0;font-weight:800">&#128269; Código lido = embalagem com ' + num(it.lq) + " un (conte em unidades ou na embalagem abaixo)</small>" : "");   // 03/12: EAN filiado
     // 25/11 (Marcelo, 2ª): o card mostra a última contagem/ajuste e SEMPRE deixa enviar outra, avisando que a nova substitui
     var subst = s && (s.st === "fila" || s.st === "feito" || s.st === "erro");
     return '<div class="cn-card cd-card' + (s && s.st === "erro" ? " cd-erro" : s && s.st === "fila" ? " cd-ok" : "") + '" data-cdp="' + esc(p) + '">' + cab +
@@ -6971,7 +6972,8 @@ window.PedidoPDF = (function () {
     var t = TXT_BUSCA.get(it);   // texto sem acento calculado 1 vez por produto (não vai para o armazenamento do celular)
     if (t == null) { t = semAcento((it.d || "") + " " + (it.p || "") + " " + (it.m || "")); TXT_BUSCA.set(it, t); }
     // 10/11 (Marcelo): busca só com NÚMEROS de 4 dígitos ou mais = resultado EXATO (PLU ou EAN igual, sem pedaços)
-    if (/^\d{4,}$/.test(termo.replace(/\s/g, ""))) return soDigitos(it.p) === termoNum || (!!it.b && (soDigitos(it.b) === termoNum || (termoNum.length >= 8 && eanChave(it.b) === eanChave(termoNum))));   // 27/11: caixa (DUN-14)
+    if (/^\d{4,}$/.test(termo.replace(/\s/g, ""))) return soDigitos(it.p) === termoNum || (!!it.b && (soDigitos(it.b) === termoNum || (termoNum.length >= 8 && eanChave(it.b) === eanChave(termoNum)))) ||
+      (termoNum.length >= 8 && !!it.bx && it.bx.some(function (e) { return String(e[0]) === termoNum.replace(/^0+/, ""); }));   // 27/11: caixa (DUN-14); 03/12: EANs filiados (DP, CX, FD...)
     if (comForn && it.f) t = t + " " + semAcento(it.f);   // comForn: também procura no FORNECEDOR (Consulta e busca da loja)
     if (t.indexOf(termo) >= 0) return true;
     if (termoNum.length >= 6 && !!it.b && it.b.indexOf(termoNum) >= 0) return true;
@@ -7517,7 +7519,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.1";
+  var VERSAO_APP = "2026-12-03.2";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
