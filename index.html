@@ -2064,6 +2064,11 @@ window.PedidoPDF = (function () {
       "#telaTotem .tt-det .tt-cb{font-size:clamp(16px,3.4vh,32px);padding:1.2vh 2vw;margin-top:1.2vh}#telaTotem .tt-det .tt-embs{margin-top:1.4vh}" +
       "#telaTotem .tt-det .tt-emb{font-size:clamp(14px,2.8vh,26px);padding:1vh 1.4vw;margin-top:.8vh}#telaTotem .tt-det .tt-emb b{font-size:clamp(18px,3.6vh,34px)}#telaTotem .tt-det .tt-emb small{font-size:clamp(12px,2vh,18px)}" +
       "#telaTotem .tt-det .tt-foto{max-height:58vh}#telaTotem .tt-det .tt-bt{min-height:max(60px,10vh);font-size:clamp(20px,4.2vh,40px)}}" +
+      "#telaTotem .tt-topo{display:flex;align-items:center;gap:2.4vmin;width:min(94vw,1100px);text-align:left}#telaTotem .tt-tlogo{width:max(64px,11vmin);background:#fff;border-radius:2vmin;padding:.8vmin;flex:0 0 auto}" +
+      "#telaTotem .tt-tnome{display:flex;flex-direction:column;gap:.4vmin;min-width:0}#telaTotem .tt-tnome b{font-size:clamp(20px,4vmin,38px);line-height:1.1}#telaTotem .tt-tnome span{font-size:clamp(16px,3vmin,28px);font-weight:800;color:#ffe082}#telaTotem .tt-tnome small{font-size:clamp(13px,2.3vmin,20px);opacity:.85;line-height:1.3}" +
+      "#telaTotem .tt-topo.grande{flex-direction:column;text-align:center;width:auto}#telaTotem .tt-topo.grande .tt-tlogo{width:min(34vmin,280px);padding:1.6vmin;border-radius:3vmin;box-shadow:0 1.5vmin 4vmin rgba(0,0,0,.3)}#telaTotem .tt-topo.grande .tt-tnome{align-items:center}" +
+      "#telaTotem .tt-topo.grande .tt-tnome b{font-size:clamp(24px,5vmin,46px)}" +
+      "@media (orientation:landscape) and (min-width:700px){#telaTotem .tt-det .tt-topo .tt-tlogo{width:max(56px,10vh)}#telaTotem .tt-det .tt-tnome b{font-size:clamp(18px,3.6vh,32px)}#telaTotem .tt-det .tt-tnome span{font-size:clamp(14px,2.8vh,24px)}#telaTotem .tt-det .tt-tnome small{font-size:clamp(12px,2.1vh,18px)}}" +
       "#telaLeitor{z-index:99999 !important}";
     document.head.appendChild(st);
   }
@@ -2074,6 +2079,18 @@ window.PedidoPDF = (function () {
       ["pointerdown", "keydown"].forEach(function (ev) { el.addEventListener(ev, function () { TOT.t = Date.now(); }, true); }); }
     TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar();
   }
+  // 03/12 (3): o teclado da tela só abre quando a pessoa TOCA no campo (antes abria sozinho com o foco do leitor)
+  document.addEventListener("pointerdown", function (e) {
+    var i = e.target && e.target.id === "totBusca" ? e.target : null; if (!i || i.getAttribute("inputmode") !== "none") return;
+    i.setAttribute("inputmode", "search"); setTimeout(function () { try { i.blur(); i.focus(); } catch (x) {} }, 30);
+  }, true);
+  /* 03/12 (3): topo de TODAS as telas do totem: logo + Atacadão de Embalagens + a loja com endereço e telefone */
+  function totTopo(grande) {
+    var lg = (document.getElementById("logoMini") || {}).src || "", s = sessaoTot || {};
+    return '<div class="tt-topo' + (grande ? " grande" : "") + '">' + (lg ? '<img class="tt-tlogo" src="' + esc(lg) + '" alt="">' : "") +
+      '<div class="tt-tnome"><b>Atacadão de Embalagens</b><span>Loja ' + esc(s.nomeLoja || "") + "</span>" +
+      (s.endereco ? "<small>" + esc(s.endereco) + (s.telefone ? " · " + esc(s.telefone) : "") + "</small>" : "") + "</div></div>";
+  }
   function totDesenhar() {
     var el = document.getElementById("telaTotem"); if (!el) return;
     var lg = (document.getElementById("logoMini") || {}).src || "", h = "";
@@ -2082,20 +2099,19 @@ window.PedidoPDF = (function () {
       var emb = (x.emb || []).map(function (e) {   // 03/12 (2): preço da CX / FD / DP (quantidade x preço de cada)
         return '<div class="tt-emb' + (x.lq && x.lq === e[1] ? " lido" : "") + '"><span>' + esc(e[0] === "Embalagem" ? "Embalagem" : e[0]) + " com <b style=\"font-size:inherit\">" + num(e[1]) + " un</b>" +
           (x.lq && x.lq === e[1] ? "<small>&#128269; código que você leu</small>" : "<small>" + reais(e[3]) + " cada</small>") + "</span><b>" + reais(e[2]) + "</b></div>"; }).join("");
-      h = '<div class="tt-wrap tt-det"><div class="tt-card"><div class="tt-prod">' +
+      h = '<div class="tt-wrap tt-det">' + totTopo() + '<div class="tt-card"><div class="tt-prod">' +
         (x.foto ? '<img class="tt-foto" src="' + esc(x.foto) + '" alt="" onerror="this.outerHTML=\'<div class=tt-foto>&#128230;</div>\'">' : '<div class="tt-foto">&#128230;</div>') +
         '<div><div class="tt-nome">' + esc(x.d) + '</div><div class="tt-rot" style="margin-top:2vmin">Preço unitário</div><div class="tt-preco">' + reais(x.preco) + "</div>" + cb +
         (emb ? '<div class="tt-embs"><div class="tt-rot">Na embalagem</div>' + emb + "</div>" : "") + "</div></div></div>" +
         '<div class="tt-acoes"><button type="button" class="tt-bt tt-am" data-tt="outro">&#8634; Ver outro produto</button></div></div>';
     } else if (TOT.res && TOT.res.length > 1) {   // vários: escolher
-      h = '<div class="tt-wrap"><div class="tt-card"><div class="tt-rot" style="margin-bottom:1vmin">Toque no produto</div>' + TOT.res.map(function (x, i) {
+      h = '<div class="tt-wrap">' + totTopo() + '<div class="tt-card"><div class="tt-rot" style="margin-bottom:1vmin">Toque no produto</div>' + TOT.res.map(function (x, i) {
         return '<button type="button" class="tt-item" data-tt="sel" data-i="' + i + '"><span>' + esc(x.d) + '</span><b style="color:#c62828;white-space:nowrap">' + reais(x.preco) + "</b></button>"; }).join("") + "</div>" +
         '<div class="tt-acoes"><button type="button" class="tt-bt tt-br" data-tt="outro">&#8592; Voltar</button></div></div>';
     } else {   // início
-      h = '<div class="tt-wrap tt-ini"><div class="tt-marca">' + (lg ? '<img class="tt-logo" src="' + esc(lg) + '" alt="">' : "") + "<h1>Consulte o preço</h1>" +
-        '<div class="tt-sub">' + esc((sessaoTot && sessaoTot.nomeLoja) || "") + "</div></div>" +
+      h = '<div class="tt-wrap tt-ini"><div class="tt-marca">' + totTopo(true) + "<h1>Consulte o preço</h1></div>" +
         '<div class="tt-acoes"><button type="button" class="tt-bt tt-am" data-tt="ler">&#128247; Ler código de barras</button>' +
-        '<input id="totBusca" class="tt-in" type="search" autocomplete="off" placeholder="Digite o código ou o nome" enterkeyhint="search">' +
+        '<input id="totBusca" class="tt-in" type="search" autocomplete="off" inputmode="none" placeholder="Toque aqui para digitar" enterkeyhint="search">' +
         '<button type="button" class="tt-bt tt-br" data-tt="buscar">' + (TOT.buscando ? "Procurando…" : "&#128269; Procurar") + "</button>" +
         (TOT.msg ? '<div class="tt-msg">' + esc(TOT.msg) + "</div>" : '<div class="tt-dica">Ou passe o código de barras no leitor</div>') + "</div></div>";
     }
@@ -2107,6 +2123,7 @@ window.PedidoPDF = (function () {
     TOT.buscando = true; TOT.msg = ""; totDesenhar();
     google.script.run.withSuccessHandler(function (r) {
       TOT.buscando = false; var l = (r && r.itens) || [];
+      if (r && r.info && sessaoTot && (r.info.endereco !== sessaoTot.endereco || r.info.telefone !== sessaoTot.telefone)) { sessaoTot.endereco = r.info.endereco || ""; sessaoTot.telefone = r.info.telefone || ""; LS.set("sessao", sessaoTot); }
       if (!l.length) { TOT.msg = "Produto não encontrado. Chame um atendente."; TOT.res = null; TOT.sel = null; }
       else { TOT.res = l; TOT.sel = l.length === 1 ? l[0] : null; }
       TOT.t = Date.now(); totDesenhar();
@@ -4155,7 +4172,7 @@ window.PedidoPDF = (function () {
         if (r.precisaCadastro) { abrirCadastro(r); return; }   // 1º acesso do manager
         if (r.precisaSenhaGerencia) { abrirTrocaGer(r); return; }   // 1º acesso da gerência: senha própria obrigatória
         if (r.totem) {   // 03/12: Consulta preço cliente (totem) -> só a tela do totem
-          sessaoTot = { token: r.token, email: r.email, loja: r.loja, nomeLoja: r.nomeLoja || "", perfil: "TOTEM" };
+          sessaoTot = { token: r.token, email: r.email, loja: r.loja, nomeLoja: r.nomeLoja || "", endereco: r.endereco || "", telefone: r.telefone || "", perfil: "TOTEM" };
           LS.set("sessao", sessaoTot); LS.set("ultimoEmail", r.email); $("logSenha").value = ""; abrirTotem(); return;
         }
         sessao = { token: r.token, email: r.email, loja: r.loja, perfil: r.perfil || "LOJA", aprova: !!r.aprova, nome: r.nome || "",
@@ -7713,7 +7730,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.9";
+  var VERSAO_APP = "2026-12-03.10";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
