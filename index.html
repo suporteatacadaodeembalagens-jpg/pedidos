@@ -6425,6 +6425,18 @@ window.PedidoPDF = (function () {
       return cab + p.join(" · ");
     }).join("<br>");
   }
+  // 03/12 (2): a Consulta pede ao servidor o preço de atacado dos produtos na tela (não espera a lista do dia nova)
+  setInterval(function () {
+    if (!sessao || !EM_APPS_SCRIPT || typeof tela === "undefined" || tela !== "consulta" || cons.cbIndo) return;
+    cons.cb = cons.cb || {}; cons.cbPed = cons.cbPed || {};
+    var falta = [].map.call(document.querySelectorAll(".item.cons[data-plu]"), function (e) { return e.getAttribute("data-plu"); })
+      .filter(function (p) { var it = porPlu[p]; return !(it && it.cb) && !cons.cbPed[p]; }).slice(0, 100);
+    if (!falta.length) return;
+    falta.forEach(function (p) { cons.cbPed[p] = 1; }); cons.cbIndo = true;
+    chamar("combosProdutos", [falta], function (r) { cons.cbIndo = false; var n = 0;
+      Object.keys((r && r.combos) || {}).forEach(function (p) { cons.cb[p] = r.combos[p]; n++; });
+      if (n && tela === "consulta") resultadosConsulta(); }, function () { cons.cbIndo = false; });
+  }, 1200);
   function htmlConsulta(it) {
     var m = ehMgrLogin(), tabP = m ? cons.precos : cons.precosLoja, pr = tabP ? tabP[it.p] : null;   // 04/11: preço para TODOS
     var emb = it.t ? it.t + (it.q > 1 ? " c/ " + num(it.q) : "") : "—";
@@ -6433,7 +6445,8 @@ window.PedidoPDF = (function () {
     // 09/11 (Marcelo): loja vê o preço da PRÓPRIA loja; Diretoria/Administração veem o MAIOR preço e podem abrir o preço por loja
     fic.push(m && pr && pr[0] ? ["Preço varejo", reais(pr[0]) + ' <small style="color:#667">(maior)</small> <button type="button" class="btn-link" data-prlojas="' + esc(it.p) + '" style="border:0;background:none;color:#1565c0;font-weight:600;padding:0 2px;cursor:pointer">' + (cons.prAberto === it.p ? "fechar ▴" : "ver por loja ▾") + "</button>" + htmlPrecoLojas(it.p), true]
       : ["Preço varejo", pr && pr[0] ? reais(pr[0]) : tabP ? "—" : "…"], ["Preço atacado", pr && pr[1] ? reais(pr[1]) : tabP ? "—" : "…"]);
-    if (it.cb && it.cb.length) fic.push(["Atacado (combo)", htmlCombos(it.cb), true]);   // 03/12: combos SP / Paraty
+    var cbx = (it.cb && it.cb.length) ? it.cb : (cons.cb && cons.cb[it.p]) || null;   // 03/12 (2): da lista OU pedido ao servidor
+    if (cbx && cbx.length) fic.push(["Atacado (combo)", htmlCombos(cbx), true]);   // 03/12: combos SP / Paraty
     // 04/11 (Marcelo): Diretoria/Administração veem o custo do CD; a Gerência vê só o custo da PRÓPRIA loja
     if (m) fic.push(["Custo CD", txtCusto(it.fora ? it.cu : (pr ? pr[2] : 0), it.t, it.q)]);   // it.c da lista é a quantidade de CX, não custo
     else if (nivelNum() >= 2) fic.push(["Custo loja", cons.custoLoja ? txtCusto(cons.custoLoja[it.p], it.t, it.q) : "…"]);
@@ -7586,7 +7599,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.5";
+  var VERSAO_APP = "2026-12-03.6";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
