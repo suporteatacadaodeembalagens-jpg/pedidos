@@ -942,7 +942,7 @@
     <div class="campo so-login"><label for="logEmail">E-mail</label><input id="logEmail" type="email" autocomplete="username" inputmode="email" placeholder="seu.email@atacadaodeembalagens.com.br"></div>
     <div class="campo so-login"><label for="logCargo">Cargo</label><select id="logCargo">
       <option value="">Escolha o cargo…</option><option value="DIRETORIA">Diretoria</option><option value="ADMINISTRACAO">Administração</option>
-      <option value="GERENCIA">Gerência</option><option value="OPERACIONAL">Operacional</option><option value="EXPEDICAO">Expedição</option></select></div>
+      <option value="GERENCIA">Gerência</option><option value="OPERACIONAL">Operacional</option><option value="EXPEDICAO">Expedição</option><option value="TOTEM">Consulta preço cliente</option></select></div>
     <div class="campo so-login"><label for="logSenha">Senha</label><input id="logSenha" type="password" autocomplete="current-password" placeholder="Senha da loja"></div>
     <button class="btn btn-verde so-login" id="btnEntrar">Entrar</button>
     <button class="link so-login" id="btnEsqueci">Esqueci minha senha</button>
@@ -1321,6 +1321,8 @@ window.PedidoPDF = (function () {
   var sessao = LS.get("sessao", null);     // {token, email, nome, loja}
   var sessaoExp = null;                    // 09/11: login da EXPEDIÇÃO (tela própria; o resto do app fica sem sessão)
   if (sessao && sessao.perfil === "EXPEDICAO") { sessaoExp = sessao; sessao = null; setTimeout(function () { abrirExpedicao(); }, 0); }
+  var sessaoTot = null;                    // 03/12: login CONSULTA PREÇO CLIENTE (totem): só a tela do totem
+  if (sessao && sessao.perfil === "TOTEM") { sessaoTot = sessao; sessao = null; setTimeout(function () { abrirTotem(); }, 0); }
   var atual = LS.get("pedidoAtual", null); // pedido aberto: {id (do servidor, se já salvo), nome}
   if (!atual && Object.keys(pedido).length) atual = { id: null, nome: "Pedido em andamento" };
   var rasc = null;                         // pedidos salvos (não enviados) deste login
@@ -2025,6 +2027,90 @@ window.PedidoPDF = (function () {
     });
     r[fn].apply(r, [expUsuario().token].concat(args || []));
   }
+  /* ===== 03/12 (Marcelo): CONSULTA PREÇO CLIENTE - totem VERTICAL na loja. Login: e-mail da loja + cargo 'Consulta preço
+     cliente' + senha do totem. Tela cheia: Ler código (câmera) ou Digitar (leitor de mão também funciona: ele "digita" no
+     campo e dá Enter) -> nome, foto, PREÇO DA LOJA e o combo ("leve N ou mais") -> Ver outro produto. Volta sozinho em 40 s. */
+  var TOT = { res: null, sel: null, t: 0, buscando: false, msg: "" };
+  function totemCss() {
+    if (document.getElementById("totCss")) return;
+    var st = document.createElement("style"); st.id = "totCss";
+    st.textContent = "#telaTotem{position:fixed;inset:0;z-index:99995;background:linear-gradient(180deg,#0f2d55,#1e5aa8);color:#fff;display:flex;flex-direction:column;align-items:center;overflow:auto;font-family:inherit;padding:4vh 5vw 3vh;box-sizing:border-box;text-align:center}" +
+      "#telaTotem .tt-logo{width:min(42vw,260px);background:#fff;border-radius:18px;padding:10px}#telaTotem h1{font-size:clamp(28px,6vw,52px);margin:2.5vh 0 .5vh;line-height:1.1}#telaTotem .tt-sub{font-size:clamp(16px,3.2vw,26px);opacity:.85}" +
+      "#telaTotem .tt-bt{display:block;width:min(86vw,620px);margin:2.2vh auto 0;padding:3.2vh 3vw;border:0;border-radius:22px;font-size:clamp(22px,4.6vw,40px);font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)}" +
+      "#telaTotem .tt-am{background:#ffc107;color:#14365f}#telaTotem .tt-br{background:#fff;color:#14365f}#telaTotem .tt-vd{background:#2e7d32;color:#fff}" +
+      "#telaTotem .tt-in{width:min(86vw,620px);box-sizing:border-box;margin:2.2vh auto 0;padding:2.4vh 3vw;border:0;border-radius:18px;font-size:clamp(22px,4.4vw,38px);text-align:center;color:#14365f}" +
+      "#telaTotem .tt-card{background:#fff;color:#14365f;border-radius:24px;width:min(90vw,680px);margin:2vh auto 0;padding:3vh 4vw;box-sizing:border-box}" +
+      "#telaTotem .tt-nome{font-size:clamp(22px,4.6vw,40px);font-weight:900;line-height:1.15}#telaTotem .tt-foto{width:min(60vw,360px);height:min(60vw,360px);object-fit:contain;margin:2vh auto;display:block;background:#f4f6fa;border-radius:18px}" +
+      "#telaTotem .tt-preco{font-size:clamp(44px,11vw,96px);font-weight:900;color:#c62828;line-height:1}#telaTotem .tt-rot{font-size:clamp(14px,2.8vw,22px);color:#667;font-weight:700;text-transform:uppercase;letter-spacing:.5px}" +
+      "#telaTotem .tt-cb{margin-top:2vh;background:#fff8e1;border:3px solid #ffc107;border-radius:18px;padding:1.6vh 3vw;font-size:clamp(20px,4.2vw,36px);font-weight:900;color:#14365f}" +
+      "#telaTotem .tt-item{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px solid #e3e8ef;background:#fff;padding:2vh 1vw;font-size:clamp(18px,3.4vw,28px);color:#14365f;cursor:pointer}" +
+      "#telaTotem .tt-sair{position:fixed;right:10px;bottom:8px;background:none;border:0;color:rgba(255,255,255,.35);font-size:14px;cursor:pointer}#telaTotem .tt-msg{margin-top:2vh;font-size:clamp(18px,3.6vw,30px);font-weight:800;color:#ffe082}" +
+      "#telaLeitor{z-index:99999 !important}";
+    document.head.appendChild(st);
+  }
+  function abrirTotem() {
+    totemCss();
+    var el = document.getElementById("telaTotem");
+    if (!el) { el = document.createElement("div"); el.id = "telaTotem"; document.body.appendChild(el); el.addEventListener("click", totClique); el.addEventListener("keydown", totTecla);
+      ["pointerdown", "keydown"].forEach(function (ev) { el.addEventListener(ev, function () { TOT.t = Date.now(); }, true); }); }
+    TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar();
+  }
+  function totDesenhar() {
+    var el = document.getElementById("telaTotem"); if (!el) return;
+    var lg = (document.getElementById("logoMini") || {}).src || "", h = "";
+    if (TOT.sel) {   // produto escolhido
+      var x = TOT.sel, cb = (x.cb || []).map(function (c) { return '<div class="tt-cb">Leve <b>' + num(c[0]) + "</b> ou mais: <b>" + reais(c[1]) + "</b> cada</div>"; }).join("");
+      h = '<div class="tt-card"><div class="tt-nome">' + esc(x.d) + "</div>" +
+        (x.foto ? '<img class="tt-foto" src="' + esc(x.foto) + '" alt="" onerror="this.style.display=\'none\'">' : '<div class="tt-foto" style="display:flex;align-items:center;justify-content:center;font-size:80px;color:#c3d2e5">&#128230;</div>') +
+        '<div class="tt-rot">Preço</div><div class="tt-preco">' + reais(x.preco) + "</div>" + cb + "</div>" +
+        '<button type="button" class="tt-bt tt-am" data-tt="outro">&#8634; Ver outro produto</button>';
+    } else if (TOT.res && TOT.res.length > 1) {   // vários: escolher
+      h = '<div class="tt-card"><div class="tt-rot" style="margin-bottom:1vh">Toque no produto</div>' + TOT.res.map(function (x, i) {
+        return '<button type="button" class="tt-item" data-tt="sel" data-i="' + i + '"><span>' + esc(x.d) + '</span><b style="color:#c62828;white-space:nowrap">' + reais(x.preco) + "</b></button>"; }).join("") + "</div>" +
+        '<button type="button" class="tt-bt tt-br" data-tt="outro">&#8592; Voltar</button>';
+    } else {   // início
+      h = (lg ? '<img class="tt-logo" src="' + esc(lg) + '" alt="">' : "") + "<h1>Consulte o preço</h1>" +
+        '<div class="tt-sub">' + esc((sessaoTot && sessaoTot.nomeLoja) || "") + "</div>" +
+        '<button type="button" class="tt-bt tt-am" data-tt="ler">&#128247; Ler código de barras</button>' +
+        '<input id="totBusca" class="tt-in" type="search" autocomplete="off" placeholder="Digite o código ou o nome" enterkeyhint="search">' +
+        '<button type="button" class="tt-bt tt-br" data-tt="buscar">' + (TOT.buscando ? "Procurando…" : "&#128269; Procurar") + "</button>" +
+        (TOT.msg ? '<div class="tt-msg">' + esc(TOT.msg) + "</div>" : '<div class="tt-sub" style="margin-top:2vh;font-size:clamp(14px,2.6vw,20px)">Ou passe o código de barras no leitor</div>');
+    }
+    el.innerHTML = h + '<button type="button" class="tt-sair" data-tt="sair">sair</button>';
+    var i = document.getElementById("totBusca"); if (i) setTimeout(function () { try { i.focus(); } catch (e) {} }, 50);   // leitor de mão digita aqui
+  }
+  function totBuscar(termo) {
+    termo = String(termo || "").trim(); if (termo.length < 2 || TOT.buscando || !sessaoTot) return;
+    TOT.buscando = true; TOT.msg = ""; totDesenhar();
+    google.script.run.withSuccessHandler(function (r) {
+      TOT.buscando = false; var l = (r && r.itens) || [];
+      if (!l.length) { TOT.msg = "Produto não encontrado. Chame um atendente."; TOT.res = null; TOT.sel = null; }
+      else { TOT.res = l; TOT.sel = l.length === 1 ? l[0] : null; }
+      TOT.t = Date.now(); totDesenhar();
+    }).withFailureHandler(function (e) {
+      TOT.buscando = false; var m = String(e && e.message || e);
+      if (/LOGIN/.test(m)) { LS.set("sessao", null); sessaoTot = null; location.reload(); return; }
+      TOT.msg = "Não consegui consultar agora. Tente de novo."; totDesenhar();
+    }).totemConsulta(sessaoTot.token, termo);
+  }
+  function totClique(e) {
+    var b = e.target.closest("[data-tt]"); if (!b) return; var k = b.getAttribute("data-tt"); TOT.t = Date.now();
+    if (k === "ler") { abrirLeitor(function (c) { totBuscar(c); }); return; }
+    if (k === "buscar") { var i = document.getElementById("totBusca"); if (i && i.value.trim()) totBuscar(i.value); else if (i) i.focus(); return; }
+    if (k === "sel") { TOT.sel = TOT.res[Number(b.getAttribute("data-i"))]; totDesenhar(); return; }
+    if (k === "outro") { TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar(); return; }
+    if (k === "sair") {   // sair do totem: pede a senha do totem (conferida no servidor, a senha não fica no site)
+      var s = prompt("Senha para sair da Consulta preço cliente:"); if (!s) return;
+      google.script.run.withSuccessHandler(function () { LS.set("sessao", null); sessaoTot = null; location.reload(); })
+        .withFailureHandler(function () { toast("Senha incorreta"); }).entrar(sessaoTot.email, s, "", "TOTEM");
+    }
+  }
+  function totTecla(e) { if (e.key === "Enter" && e.target && e.target.id === "totBusca") { e.preventDefault(); totBuscar(e.target.value); } }
+  setInterval(function () {   // 40 s parado mostrando produto/mensagem: volta para o início
+    if (!sessaoTot || !document.getElementById("telaTotem")) return;
+    if ((TOT.sel || TOT.res || TOT.msg) && Date.now() - TOT.t > 40000) { TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar(); }
+    var i = document.getElementById("totBusca"); if (i && document.activeElement !== i && !(document.getElementById("telaLeitor") || {}).classList?.contains("aberta")) { try { i.focus(); } catch (x) {} }
+  }, 3000);
   function abrirExpedicao() {
     if (!document.getElementById("expCss")) {
       var st = document.createElement("style"); st.id = "expCss";
@@ -4045,6 +4131,10 @@ window.PedidoPDF = (function () {
         try { document.activeElement.blur(); } catch (x) {}   // fecha o teclado antes de mostrar a lista
         if (r.precisaCadastro) { abrirCadastro(r); return; }   // 1º acesso do manager
         if (r.precisaSenhaGerencia) { abrirTrocaGer(r); return; }   // 1º acesso da gerência: senha própria obrigatória
+        if (r.totem) {   // 03/12: Consulta preço cliente (totem) -> só a tela do totem
+          sessaoTot = { token: r.token, email: r.email, loja: r.loja, nomeLoja: r.nomeLoja || "", perfil: "TOTEM" };
+          LS.set("sessao", sessaoTot); LS.set("ultimoEmail", r.email); $("logSenha").value = ""; abrirTotem(); return;
+        }
         sessao = { token: r.token, email: r.email, loja: r.loja, perfil: r.perfil || "LOJA", aprova: !!r.aprova, nome: r.nome || "",
           nivel: r.nivel || "", nivelNome: r.nivelNome || "" };
         if (sessao.perfil === "EXPEDICAO") {   // 09/11: Expedição -> só a tela dela
@@ -7600,7 +7690,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.7";
+  var VERSAO_APP = "2026-12-03.8";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
