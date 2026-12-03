@@ -3316,48 +3316,68 @@ window.PedidoPDF = (function () {
       valAvisoMostrar();
     }, function () { VALAV.indo = false; });
   }
+  /* 03/12 (Marcelo): AVISO DE VALIDADE igual ao da Ordem de Serviço - por cima da tela inteira (escuro, piscando em vermelho).
+     Botões de cada lote: ALTERAR QUANTIDADE (o lote fica com a quantidade nova e o aviso deste marco sai) e DAR BAIXA COMPLETA.
+     ANALISAR DEPOIS libera o app; o aviso volta ao voltar para a tela inicial ou abrir o app de novo (só na tela inicial). */
+  VALAV.depois = false; VALAV.saiu = false;
+  function valNaInicio() {
+    if (typeof tela !== "undefined" && tela !== "inicio") return false;
+    return ![].some.call(document.querySelectorAll('[id^="tela"]'), function (e) { return !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden"; });
+  }
   function valAvisoMostrar() {
     var m = document.getElementById("valAvModal"), l = VALAV.pend.slice().sort(function (a, b) { return a.d - b.d; });
     if (!l.length) { if (m) m.remove(); return; }
+    if (!m && (VALAV.depois || !valNaInicio() || document.getElementById("osModal"))) return;   // a OS aparece primeiro
     if (!m) { m = document.createElement("div"); m.id = "valAvModal"; document.body.appendChild(m); m.addEventListener("click", valAvClique);
-      m.setAttribute("style", "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px"); }
-    var bt = "border-radius:10px;padding:10px;font-size:14px;font-weight:800;cursor:pointer;flex:1";
-    var cards = l.slice(0, 40).map(function (o) { var x = o.x, dt = String(x.venc).split("-").reverse().join("/"), q = x.atual != null ? x.atual : x.q, ab = VALAV.abrir === x.id;
-      return '<div style="text-align:left;border-left:5px solid ' + VAL_COR[o.m] + ';background:#fafafa;border-radius:8px;padding:8px 10px;margin:0 0 8px">' +
-        '<div style="font-size:12px;font-weight:900;color:' + VAL_COR[o.m] + '">' + VAL_ROT[o.m] + (o.d < 0 ? " há " + (-o.d) + " dia(s)" : o.d > 0 ? " · faltam " + o.d + " dia(s)" : "") + "</div>" +
-        '<div style="font-weight:800;font-size:14px">' + esc(x.d || ("PLU " + x.p)) + "</div>" +
-        '<div style="font-size:12px;color:#555">PLU ' + esc(x.p) + " · " + esc(VALAV.nomes[x.loja] || x.loja) + " · vence " + esc(dt) + " · " + esc(String(q)) + " un</div>" +
-        '<div style="display:flex;gap:6px;margin-top:8px"><button type="button" data-va="resp" data-v="' + esc(x.id) + '" style="' + bt + ';border:0;color:#fff;background:#1565c0">' + (ab ? "Fechar resposta" : "O que foi feito?") + "</button>" +
-        '<button type="button" data-va="baixa" data-v="' + esc(x.id) + '" style="' + bt + ';border:1px solid #c3d2e5;background:#fff;color:#14365f">Dar baixa</button></div>' +
-        (ab ? '<div style="margin-top:8px"><select id="valAcao" style="width:100%;padding:10px;border-radius:8px;border:1px solid #c3d2e5;font-size:15px"><option value="">O que foi feito com o produto?</option>' +
-          VAL_ACOES.map(function (a) { return '<option value="' + esc(a) + '">' + esc(a) + "</option>"; }).join("") + "</select>" +
-          '<input id="valObs" maxlength="200" placeholder="Observação (obrigatória em Outro)" style="width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border-radius:8px;border:1px solid #c3d2e5;font-size:15px">' +
-          '<button type="button" data-va="enviar" data-v="' + esc(x.id) + '" style="width:100%;margin-top:6px;padding:12px;border:0;border-radius:10px;background:#2e7d32;color:#fff;font-size:15px;font-weight:900;cursor:pointer">Enviar resposta</button></div>' : "") +
-        "</div>"; }).join("") + (l.length > 40 ? '<div style="font-size:13px;color:#555;margin:4px 0">+ ' + (l.length - 40) + " lotes (veja na Validade)</div>" : "");
-    m.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:540px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.4);font-family:inherit">' +
-      '<div style="text-align:center"><div style="font-size:34px;line-height:1">&#9888;</div><h2 style="margin:4px 0 2px;color:#b71c1c;font-size:21px">Aviso de validade</h2>' +
-      '<p style="margin:0 0 10px;font-size:14px;color:#444">' + l.length + (l.length === 1 ? " lote precisa" : " lotes precisam") + " de resposta. Este aviso volta toda vez que abrir o app até dar baixa ou responder.</p></div>" +
-      '<div style="overflow:auto;flex:1;min-height:0">' + cards + "</div>" +
-      '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" data-va="ver" style="flex:1;padding:12px;font-size:15px;font-weight:800;border:1px solid #c3d2e5;background:#eef3f9;border-radius:12px;cursor:pointer">Ver na Validade</button>' +
-      '<button type="button" data-va="fechar" style="flex:1;padding:12px;font-size:15px;font-weight:700;border:1px solid #c3d2e5;background:#fff;border-radius:12px;cursor:pointer">Responder depois</button></div></div>';
+      m.setAttribute("style", "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px"); }
+    var bt = "flex:1;padding:13px 6px;border-radius:12px;font-size:14px;font-weight:900;cursor:pointer;letter-spacing:.2px";
+    var cards = l.slice(0, 30).map(function (o) { var x = o.x, dt = String(x.venc).split("-").reverse().join("/"), q = x.atual != null ? x.atual : x.q, ab = VALAV.abrir === x.id;
+      return '<div style="border-top:1px solid #444;padding:12px 0 4px;text-align:left">' +
+        '<div style="font-size:12px;font-weight:900;color:#ff8a80">' + VAL_ROT[o.m] + (o.d < 0 ? " há " + (-o.d) + " dia(s)" : o.d > 0 ? " · faltam " + o.d + " dia(s)" : "") + "</div>" +
+        '<b style="display:block;font-size:16px;color:#fff;margin:2px 0">' + esc(x.d || ("PLU " + x.p)) + "</b>" +
+        '<div style="font-size:13px;color:#d7d7d7">PLU ' + esc(x.p) + " · " + esc(VALAV.nomes[x.loja] || x.loja) + ' · vence <b style="color:#fff">' + esc(dt) + '</b> · <b style="color:#fff">' + esc(String(q)) + " un</b></div>" +
+        (ab ? '<div style="display:flex;gap:8px;margin-top:10px"><input id="valQtdNova" type="number" inputmode="decimal" min="0" step="any" placeholder="Quantidade que ainda tem" style="flex:1;min-width:0;padding:12px;border-radius:10px;border:0;font-size:16px">' +
+          '<button type="button" data-va="salvarqtd" data-v="' + esc(x.id) + '" style="' + bt + ';flex:0 0 auto;padding:12px 16px;border:0;background:#2e7d32;color:#fff">SALVAR</button></div>' : "") +
+        '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" data-va="qtd" data-v="' + esc(x.id) + '" style="' + bt + ';border:0;background:#1565c0;color:#fff">' + (ab ? "CANCELAR" : "ALTERAR QUANTIDADE") + "</button>" +
+        '<button type="button" data-va="baixa" data-v="' + esc(x.id) + '" style="' + bt + ';border:0;background:#e53935;color:#fff">DAR BAIXA COMPLETA</button></div></div>'; }).join("") +
+      (l.length > 30 ? '<div style="font-size:13px;color:#ccc;margin:6px 0">+ ' + (l.length - 30) + " lotes (veja na Validade)</div>" : "");
+    var rol = m.querySelector(".val-lista"), y = rol ? rol.scrollTop : 0;
+    m.innerHTML = '<div class="os-alerta" style="max-width:480px;max-height:90vh;display:flex;flex-direction:column">' +
+      '<div style="display:flex;align-items:center;gap:12px;margin:0 0 8px"><span class="os-ico">!</span><b style="font-size:19px;line-height:1.2">Produtos vencendo na loja</b></div>' +
+      '<div style="font-size:14px;line-height:1.4;color:#d7d7d7;margin:0 0 6px">' + l.length + (l.length === 1 ? " lote precisa" : " lotes precisam") + ' de atenção. <b style="color:#fff">Altere a quantidade que ainda tem ou dê baixa completa.</b></div>' +
+      '<div class="val-lista" style="overflow:auto;flex:1;min-height:0">' + cards + "</div>" +
+      '<button type="button" data-va="fechar" style="margin-top:12px;padding:14px;border:1px solid #777;border-radius:12px;background:#3a3a3a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">ANALISAR DEPOIS</button></div>';
+    rol = m.querySelector(".val-lista"); if (rol) rol.scrollTop = y;
+    var qi = document.getElementById("valQtdNova"); if (qi) qi.focus();
   }
   function valAvClique(e) {
     var b = e.target.closest("[data-va]"); if (!b) return;
     var k = b.getAttribute("data-va"), id = b.getAttribute("data-v"), md = document.getElementById("valAvModal");
-    if (k === "fechar") { if (md) md.remove(); toast("O aviso volta quando abrir o app de novo"); return; }
-    if (k === "ver") { if (md) md.remove(); CN.aba = "val"; CN.val = null; abrirContNova("app"); return; }
+    if (k === "fechar") { if (md) md.remove(); VALAV.depois = true; VALAV.saiu = false; VALAV.abrir = ""; return; }
     var o = VALAV.pend.filter(function (y) { return y.x.id === id; })[0]; if (!o) return;
-    if (k === "resp") { VALAV.abrir = VALAV.abrir === id ? "" : id; valAvisoMostrar(); return; }
-    function tira() { VALAV.pend = VALAV.pend.filter(function (y) { return y.x.id !== id; }); VALAV.abrir = ""; valAvisoMostrar(); }
-    if (k === "baixa") { if (!confirm("Dar baixa neste lote (acabou ou foi retirado)?")) return; b.disabled = true;
-      chamar("validadeBaixa", [id], function () { VALAV.n = Math.max(0, VALAV.n - 1); if (o.d < 0) VALAV.venc = Math.max(0, VALAV.venc - 1); toast("Baixa feita"); tira();
-        if (typeof tela !== "undefined" && tela === "inicio") desenharInicio(); }, function (x) { b.disabled = false; toast(String(x && x.message || x)); }); return; }
-    if (k === "enviar") { var a = (document.getElementById("valAcao") || {}).value || "", obs = String((document.getElementById("valObs") || {}).value || "").trim();
-      if (!a) { toast("Escolha o que foi feito"); return; } if (a === "Outro" && !obs) { toast("Escreva o que foi feito"); return; }
-      b.disabled = true; b.textContent = "Enviando…";
-      chamar("validadeResponder", [id, { m: o.m, a: a, obs: obs }], function (r) { o.x.resp = (r && r.resp) || o.x.resp; toast("Resposta registrada"); tira(); },
-        function (x) { b.disabled = false; b.textContent = "Enviar resposta"; toast(String(x && x.message || x)); }); }
+    if (k === "qtd") { VALAV.abrir = VALAV.abrir === id ? "" : id; valAvisoMostrar(); return; }
+    function tira() { VALAV.pend = VALAV.pend.filter(function (y) { return y.x.id !== id; }); VALAV.abrir = ""; valAvisoMostrar();
+      if (typeof tela !== "undefined" && tela === "inicio") desenharInicio(); }
+    if (k === "baixa") { if (!confirm("DAR BAIXA COMPLETA neste lote?\n" + (o.x.d || o.x.p) + "\n(acabou ou foi retirado da loja)")) return; b.disabled = true;
+      chamar("validadeBaixa", [id], function () { VALAV.n = Math.max(0, VALAV.n - 1); if (o.d < 0) VALAV.venc = Math.max(0, VALAV.venc - 1); toast("Baixa completa feita"); tira(); },
+        function (x) { b.disabled = false; toast(String(x && x.message || x)); }); return; }
+    if (k === "salvarqtd") { var qi = document.getElementById("valQtdNova"), q = Number(String(qi && qi.value || "").replace(",", "."));
+      if (!qi || qi.value === "" || !(q >= 0)) { toast("Digite a quantidade que ainda tem"); if (qi) qi.focus(); return; }
+      b.disabled = true; b.textContent = "…";
+      chamar("validadeAjustar", [id, q], function (r) {
+        o.x.atual = q;
+        chamar("validadeResponder", [id, { m: o.m, a: "Quantidade alterada", obs: "ficou com " + q + " un" }], function () {}, function () {});
+        if (q <= 0) { VALAV.n = Math.max(0, VALAV.n - 1); if (o.d < 0) VALAV.venc = Math.max(0, VALAV.venc - 1); }
+        toast(q > 0 ? "Quantidade alterada para " + q + " un" : "Lote zerado"); tira(); },
+        function (x) { b.disabled = false; b.textContent = "SALVAR"; toast(String(x && x.message || x)); }); }
   }
+  // 03/12: 'Analisar depois' vale até sair da tela inicial e voltar (ou reabrir o app); o aviso só aparece na tela inicial
+  setInterval(function () {
+    if (!VALAV.pend || !VALAV.pend.length) return;
+    if (VALAV.depois) { if (!valNaInicio()) VALAV.saiu = true; else if (VALAV.saiu) { VALAV.depois = false; VALAV.saiu = false; } }
+    if (!VALAV.depois && !document.getElementById("valAvModal")) valAvisoMostrar();
+  }, 1500);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && VALAV.depois) { VALAV.depois = false; VALAV.saiu = false; } });
   function valSub(txt) { return VALAV.n ? "⚠ " + VALAV.n + (VALAV.n === 1 ? " lote vencendo" : " lotes vencendo") + (VALAV.venc ? " (" + VALAV.venc + " vencido" + (VALAV.venc === 1 ? ")" : "s)") : "") + " · ver Validade" : txt; }
   function preCarregar() {
     if (!sessao || !EM_APPS_SCRIPT) return;
@@ -7549,7 +7569,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.3";
+  var VERSAO_APP = "2026-12-03.4";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
