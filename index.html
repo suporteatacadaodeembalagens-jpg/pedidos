@@ -4604,6 +4604,7 @@ window.PedidoPDF = (function () {
       '<div class="cd-rod"><span class="cd-tot">Total: <b data-cdtot="' + esc(p) + '">' + num(cdTotal(p, it)) + " UN</b></span>" +
       '<label class="cd-val">Validade <input type="date" data-cdv="' + esc(p) + '" value="' + esc(v.venc || "") + '"></label></div>' +
       (subst ? '<div class="cd-aviso">&#9888; Já tem contagem deste produto (' + num(s.q) + " UN" + (s.st === "fila" ? ", na fila do robô" : "") + "). Vale só UMA contagem: se enviar de novo, a nova SUBSTITUI a anterior (conte tudo antes de enviar).</div>" : "") +   // 03/12: SOMAR desligado
+      (subst ? '<div class="cd-vd" data-cdvd="' + esc(p) + '" style="margin:6px 0"></div>' : "") +   // 03/12: vendido desde a contagem anterior
       '<button class="cn-bt cd-env" data-cn="cdenviar" data-v="' + esc(p) + '">' + (s && s.st === "erro" ? "Enviar de novo" : subst ? "ENVIAR NOVA CONTAGEM (substitui)" : "ENVIAR CONTAGEM") + "</button></div>";   // 25/11: SOMAR
   }
   function cdHtmlRes() {
@@ -5039,22 +5040,50 @@ window.PedidoPDF = (function () {
   }
   function cdRedesenharRes() { var b = document.getElementById("cdRes"); if (b) b.innerHTML = cdHtmlRes(); }
   function cdAtualTot(p) { var it = cdItem(p) || {}, el = document.querySelector('[data-cdtot="' + p + '"]'); if (el) el.textContent = num(cdTotal(p, it)) + " UN"; }
-  function cdEnviar(p, somar) {
+  /* 03/12 (Marcelo): VENDAS DESDE A CONTAGEM ANTERIOR - contou 30, achou mais 30 em outro lugar: se vendeu 3 no meio, o certo é 57 */
+  CD.vd = CD.vd || {}; CD.vdIndo = CD.vdIndo || {};
+  function cdVdHtml(p, r) {
+    if (!r || r.sem === "contagem") return "";
+    var cab = '<div style="font-size:12.5px;line-height:1.45;padding:7px 9px;border-radius:9px;background:#f3f7fd;border:1px solid #cfe0f5;color:#14365f">&#128722; ';
+    if (r.sem === "vendas") return cab + "Vendas desde a contagem anterior: <b>ainda sem leitura das vendas de hoje</b> (o robô lê a cada 15 min).</div>";
+    var de = "Desde a contagem " + esc(r.desde || "") + " (" + num(r.desdeQ) + " un)", at = ' <small style="color:#667">vendas lidas até ' + esc(r.ate || "?") + (r.velho ? ' - <b style="color:#e65100">leitura atrasada</b>' : "") + "</small>";
+    if (!(r.q > 0)) return cab + de + ": <b>nenhuma venda</b>." + at + "</div>";
+    return cab + de + ': <b style="color:#b71c1c">vendeu ' + num(r.q) + " un</b>." + at +
+      '<br>Se a nova contagem <b>soma</b> o que já tinha contado (ex.: outro lugar da loja), desconte as vendas:' +
+      '<button class="cn-bt cd-env" data-cn="cdenviardesc" data-v="' + esc(p) + '" style="margin-top:6px;background:#1565c0;color:#fff;border-color:#1565c0">ENVIAR descontando as ' + num(r.q) + " vendidas</button></div>";
+  }
+  function cdVdPintar(p) { var k = cdLoja() + "|" + p, c = CD.vd[k];
+    [].forEach.call(document.querySelectorAll('[data-cdvd="' + p + '"]'), function (el) { el.innerHTML = c ? cdVdHtml(p, c.r) : ""; el.setAttribute("data-f", "1"); }); }
+  setInterval(function () {
+    var lj = typeof cdLoja === "function" ? cdLoja() : ""; if (!lj) return;
+    [].forEach.call(document.querySelectorAll("[data-cdvd]"), function (el) {
+      var p = el.getAttribute("data-cdvd"), k = lj + "|" + p, c = CD.vd[k];
+      if (c && Date.now() - c.ts < 3 * 60000) { if (!el.getAttribute("data-f")) cdVdPintar(p); return; }
+      if (CD.vdIndo[k]) return; CD.vdIndo[k] = 1;
+      cnChamar("contVendasDesde", [{ p: p, loja: CN.mgr ? lj : "" }], function (r) { CD.vdIndo[k] = 0; CD.vd[k] = { r: r, ts: Date.now() }; cdVdPintar(p); },
+        function () { CD.vdIndo[k] = 0; CD.vd[k] = { r: null, ts: Date.now() }; });
+    });
+  }, 1500);
+  function cdEnviar(p, somar, desc) {
     var loja = cdLoja(); if (!loja) { toast("Escolha a loja da contagem"); var s = document.getElementById("cdLoja"); if (s) s.focus(); return; }
     var v = CD.vals[p] || {}, it = cdItem(p) || { p: p };
     var un = String(v.un == null ? "" : v.un).replace(",", ".").trim(), cx = String(v.cx == null ? "" : v.cx).replace(",", ".").trim();
     if (un === "" && cx === "") { toast("Digite a quantidade contada (UN e/ou CX)"); return; }
     var s0 = cdSit(p), qn = (Number(un) || 0) + (Number(cx) || 0) * ((Number(it.q) || 0) > 1 ? Number(it.q) : 1);
-    if (somar) { if (!s0) { toast("Não tem contagem anterior para somar"); return; }
+    var vd0 = desc ? (CD.vd[loja + "|" + p] || {}).r : null;   // 03/12: descontar as vendas desde a contagem anterior
+    if (desc) { if (!vd0 || !(vd0.q > 0)) { toast("Sem vendas para descontar"); return; }
+      if (!confirm("Contou " + num(qn) + " UN.\nDescontando as " + num(vd0.q) + " vendidas desde a contagem " + (vd0.desde || "") + ", o robô vai ajustar para " + num(Math.max(0, qn - vd0.q)) + " UN.\n(O servidor confere com a leitura de vendas mais nova.) Enviar?")) return; }
+    else if (somar) { if (!s0) { toast("Não tem contagem anterior para somar"); return; }
       if (!confirm("SOMAR " + num(qn) + " UN à contagem anterior (" + num(s0.q) + " UN " + s0.em + ")?\nO robô vai ajustar o produto para " + num(s0.q + qn) + " UN.")) return; }
     else if (s0 && (s0.st === "fila" || s0.st === "feito") && !confirm("Esta nova contagem SUBSTITUI a anterior (" + num(s0.q) + " UN " + s0.em + ").\nO robô vai ajustar o produto para " + num(qn) + " UN. Enviar?")) return;
     if ((un !== "" && !(Number(un) >= 0)) || (cx !== "" && !(Number(cx) >= 0))) { toast("Quantidade inválida"); return; }
-    var card = document.querySelector('[data-cdp="' + p + '"]'), bt = card && card.querySelector(somar ? ".cd-somar" : '[data-cn="cdenviar"]'); if (bt) { bt.disabled = true; bt.textContent = "Enviando…"; }
-    cnChamar("contDiretaSalvar", [{ p: p, d: it.d || "", un: Number(un) || 0, cx: Number(cx) || 0, venc: v.venc || "", loja: CN.mgr ? loja : "", somar: somar ? 1 : 0 }], function (r) {
+    var card = document.querySelector('[data-cdp="' + p + '"]'), bt = card && card.querySelector(desc ? '[data-cn="cdenviardesc"]' : somar ? ".cd-somar" : '[data-cn="cdenviar"]'); if (bt) { bt.disabled = true; bt.textContent = "Enviando…"; }
+    cnChamar("contDiretaSalvar", [{ p: p, d: it.d || "", un: Number(un) || 0, cx: Number(cx) || 0, venc: v.venc || "", loja: CN.mgr ? loja : "", somar: somar ? 1 : 0, descVendas: desc ? 1 : 0 }], function (r) {
+      delete CD.vd[loja + "|" + p];   // 03/12: a contagem nova vira a base das vendas
       CD.env[loja + "|" + p] = { q: r.q, em: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) };
       if (typeof osDepoisContar === "function") osDepoisContar(p, loja);   // 02/12: % da OS na hora
       CD.vals[p] = {}; CD.relVelho = true; if (CD.rel) CD.rel.forEach(function (y) { if (y.loja === loja && y.p === p && y.st === "fila") y.st = "substituido"; });   // 25/11 (4): o relatório recarrega ao abrir; os cards continuam sabendo o que já foi
-      toast((r.soma ? "Somado: " + num(r.soma.base) + " + " + num(r.soma.add) + " = " : "Contagem enviada: ") + num(r.q) + " UN" + (r.nomeLoja ? " · " + r.nomeLoja : "") + " → robô" + (r.validade ? " (validade registrada)" : ""));
+      toast((r.vend ? "Contou " + num(r.vend.contado) + " − " + num(r.vend.q) + " vendidas = " : r.soma ? "Somado: " + num(r.soma.base) + " + " + num(r.soma.add) + " = " : "Contagem enviada: ") + num(r.q) + " UN" + (r.nomeLoja ? " · " + r.nomeLoja : "") + " → robô" + (r.validade ? " (validade registrada)" : ""));
       if (card) { var tmp = document.createElement("div"); tmp.innerHTML = cdCard(it.d ? it : { p: p, d: it.d || ("PLU " + p), q: r.emb, t: r.t }); card.parentNode.replaceChild(tmp.firstChild, card); }
     }, function (e) { if (bt) { bt.disabled = false; bt.textContent = "ENVIAR CONTAGEM"; } toast(String(e && e.message || e)); });
   }
@@ -5065,6 +5094,7 @@ window.PedidoPDF = (function () {
       var n = Math.max(0, (Number(String(o[q] || "").replace(",", ".")) || 0) + (k === "cdmais" ? 1 : -1)); o[q] = String(n);
       var inp = document.querySelector('[data-cdq="' + v + '"][data-k="' + q + '"]'); if (inp) inp.value = o[q]; cdAtualTot(v); return true; }
     if (k === "cdenviar") { cdEnviar(v); return true; }
+    if (k === "cdenviardesc") { cdEnviar(v, false, true); return true; }   // 03/12
     if (k === "cdlinha") { CD.linha = v; CD.lim = 40; cnDesenhar(); cdBuscar(); return true; }
     if (k === "cdmaisres") { CD.lim += 40; cdRedesenharRes(); return true; }
     if (k === "cdrelfil") { CD.relFil = v || ""; cnDesenhar(); return true; }
@@ -7519,7 +7549,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.2";
+  var VERSAO_APP = "2026-12-03.3";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
