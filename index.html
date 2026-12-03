@@ -6444,9 +6444,10 @@ window.PedidoPDF = (function () {
     var fic = [["EAN", it.b || "—"], ["Marca", it.m || "—"], ["Fornecedor", it.f || "—"]];
     // 09/11 (Marcelo): loja vê o preço da PRÓPRIA loja; Diretoria/Administração veem o MAIOR preço e podem abrir o preço por loja
     fic.push(m && pr && pr[0] ? ["Preço varejo", reais(pr[0]) + ' <small style="color:#667">(maior)</small> <button type="button" class="btn-link" data-prlojas="' + esc(it.p) + '" style="border:0;background:none;color:#1565c0;font-weight:600;padding:0 2px;cursor:pointer">' + (cons.prAberto === it.p ? "fechar ▴" : "ver por loja ▾") + "</button>" + htmlPrecoLojas(it.p), true]
-      : ["Preço varejo", pr && pr[0] ? reais(pr[0]) : tabP ? "—" : "…"], ["Preço atacado", pr && pr[1] ? reais(pr[1]) : tabP ? "—" : "…"]);
+      : ["Preço varejo", pr && pr[0] ? reais(pr[0]) : tabP ? "—" : "…"]);
     var cbx = (it.cb && it.cb.length) ? it.cb : (cons.cb && cons.cb[it.p]) || null;   // 03/12 (2): da lista OU pedido ao servidor
     if (cbx && cbx.length) fic.push(["Atacado (combo)", htmlCombos(cbx), true]);   // 03/12: combos SP / Paraty
+    else if (pr && pr[1]) fic.push(["Preço atacado", reais(pr[1])]);   // 03/12 (Marcelo): o 'Preço atacado' antigo só aparece se o produto não tem combo e tem o preço
     // 04/11 (Marcelo): Diretoria/Administração veem o custo do CD; a Gerência vê só o custo da PRÓPRIA loja
     if (m) fic.push(["Custo CD", txtCusto(it.fora ? it.cu : (pr ? pr[2] : 0), it.t, it.q)]);   // it.c da lista é a quantidade de CX, não custo
     else if (nivelNum() >= 2) fic.push(["Custo loja", cons.custoLoja ? txtCusto(cons.custoLoja[it.p], it.t, it.q) : "…"]);
@@ -7599,7 +7600,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.6";
+  var VERSAO_APP = "2026-12-03.7";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
