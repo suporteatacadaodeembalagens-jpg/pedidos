@@ -909,6 +909,7 @@
     <div class="leitor-video" id="leitorVideoBox"><video id="leitorVideo" playsinline muted autoplay></video><div class="mira"></div></div>
     <div class="leitor-msg" id="leitorMsg"></div>
     <button class="btn btn-cinza" id="btnLeitorFoto" type="button">Tirar foto do código</button>
+    <button class="btn btn-cinza" id="btnLeitorDigitar" type="button" hidden>&#9000; Digitar o código ou o nome</button>
     <input type="file" id="leitorFoto" accept="image/*" capture="environment" hidden>
   </div>
 </div>
@@ -2030,7 +2031,9 @@ window.PedidoPDF = (function () {
   /* ===== 03/12 (Marcelo): CONSULTA PREÇO CLIENTE - totem VERTICAL na loja. Login: e-mail da loja + cargo 'Consulta preço
      cliente' + senha do totem. Tela cheia: Ler código (câmera) ou Digitar (leitor de mão também funciona: ele "digita" no
      campo e dá Enter) -> nome, foto, PREÇO DA LOJA e o combo ("leve N ou mais") -> Ver outro produto. Volta sozinho em 40 s. */
-  var TOT = { res: null, sel: null, t: 0, buscando: false, msg: "" };
+  var TOT = { res: null, sel: null, t: 0, buscando: false, msg: "", dig: false };
+  /* 04/12 (Marcelo): PROPAGANDAS no totem parado. lista = do servidor; urls = mídias já guardadas NO TABLET (IndexedDB) */
+  var TPG = { lista: [], seg: 8, end: [], urls: {}, i: 0, timer: 0, baixando: false, db: null };
   function totemCss() {   // 03/12 (2): tablet - em pé (1 coluna) e deitado (2 colunas); tamanhos por vmin (cabem nos dois)
     if (document.getElementById("totCss")) return;
     var st = document.createElement("style"); st.id = "totCss";
@@ -2069,7 +2072,24 @@ window.PedidoPDF = (function () {
       "#telaTotem .tt-topo.grande{flex-direction:column;text-align:center;width:auto}#telaTotem .tt-topo.grande .tt-tlogo{width:min(34vmin,280px);padding:1.6vmin;border-radius:3vmin;box-shadow:0 1.5vmin 4vmin rgba(0,0,0,.3)}#telaTotem .tt-topo.grande .tt-tnome{align-items:center}" +
       "#telaTotem .tt-topo.grande .tt-tnome b{font-size:clamp(24px,5vmin,46px)}#telaTotem .tt-pg{min-height:100%;display:flex;flex-direction:column;align-items:center}#telaTotem .tt-pg>.tt-topo{margin:1vmin auto 0;width:94%;max-width:1100px}#telaTotem{overflow-x:hidden}#telaTotem .tt-pg>.tt-wrap{flex:1 1 auto;min-height:0;width:100%}#telaTotem .tt-tnome span i{font-style:normal;font-weight:600;color:#fff;opacity:.9;font-size:.8em}" +
       "@media (orientation:landscape) and (min-width:700px){#telaTotem .tt-det .tt-topo .tt-tlogo{width:max(56px,10vh)}#telaTotem .tt-det .tt-tnome b{font-size:clamp(18px,3.6vh,32px)}#telaTotem .tt-det .tt-tnome span{font-size:clamp(14px,2.8vh,24px)}#telaTotem .tt-det .tt-tnome small{font-size:clamp(12px,2.1vh,18px)}}" +
-      "#telaLeitor{z-index:99999 !important}";
+      "#telaLeitor{z-index:99999 !important}" +
+      "#telaTotem .tt-desc{position:absolute;inset:0;display:flex;flex-direction:column;background:#0b2142}" +
+      "#telaTotem .tt-slides{flex:1 1 auto;position:relative;overflow:hidden;min-height:0}" +
+      "#telaTotem .tt-sl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0b2142;animation:ttEntra .6s ease}" +
+      "#telaTotem .tt-sl img,#telaTotem .tt-sl video{width:100%;height:100%;object-fit:contain;display:block}" +
+      "@keyframes ttEntra{from{opacity:0}to{opacity:1}}" +
+      "#telaTotem .tt-consultar{flex:0 0 auto;border:0;margin:0;width:100%;background:#ffc107;color:#14365f;font-weight:900;font-size:clamp(22px,5vmin,50px);padding:2.6vmin 2vmin;min-height:max(84px,12vmin);cursor:pointer;animation:ttPulsa 2.2s ease-in-out infinite;font-family:inherit}" +
+      "@keyframes ttPulsa{0%,100%{background:#ffc107}50%{background:#ffd54f}}" +
+      "#telaTotem .tt-oculto{position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0}" +
+      "#telaTotem .tt-sem{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2.4vmin;padding:4vmin 5vmin;box-sizing:border-box;background:radial-gradient(circle at 20% 0,#2b6cc4 0,#14365f 55%,#0b2142 100%)}" +
+      "#telaTotem .tt-sem .tt-tlogo{width:min(34vmin,260px);background:#fff;border-radius:3vmin;padding:1.6vmin}" +
+      "#telaTotem .tt-sem h2{margin:0;font-size:clamp(24px,5vmin,46px)}" +
+      "#telaTotem .tt-ends{display:grid;grid-template-columns:1fr;gap:1.2vmin;width:min(94%,1000px);text-align:left}" +
+      "#telaTotem .tt-sem>:first-child{margin-top:auto}#telaTotem .tt-sem>:last-child{margin-bottom:auto}" +
+      "@media (orientation:landscape){#telaTotem .tt-ends{grid-template-columns:1fr 1fr 1fr;width:min(96%,1400px)}#telaTotem .tt-sem{gap:1.6vh;padding:2.4vh 3vw}#telaTotem .tt-sem .tt-tlogo{width:auto;height:min(20vh,200px)}#telaTotem .tt-ends div{font-size:clamp(12px,1.9vh,18px);padding:1vh 1.2vw}}" +
+      "#telaTotem .tt-ends div{background:rgba(255,255,255,.08);border-radius:2vmin;padding:1.2vmin 2vmin;font-size:clamp(13px,2.2vmin,20px);line-height:1.3}" +
+      "#telaTotem .tt-ends b{display:block;color:#ffe082;font-size:1.1em}" +
+      "#btnLeitorDigitar{margin-top:8px}";
     document.head.appendChild(st);
   }
   function abrirTotem() {
@@ -2077,14 +2097,24 @@ window.PedidoPDF = (function () {
     var el = document.getElementById("telaTotem");
     if (!el) { el = document.createElement("div"); el.id = "telaTotem"; document.body.appendChild(el); el.addEventListener("click", totClique); el.addEventListener("keydown", totTecla);
       ["pointerdown", "keydown"].forEach(function (ev) { el.addEventListener(ev, function () { TOT.t = Date.now(); }, true); }); }
-    TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar(); totInfo();
+    TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.dig = false;
+    TPG.lista = LS.get("totPropag", []) || []; TPG.end = LS.get("totEnd", []) || []; TPG.seg = LS.get("totSeg", 8) || 8;
+    var bd = document.getElementById("btnLeitorDigitar"); if (bd) bd.hidden = false;
+    totDesenhar(); tpgSync(); totInfo();
   }
   /* 03/12 (5): endereço da loja já na tela inicial (pede ao servidor quando o totem abre) */
   function totInfo() {
     if (!sessaoTot) return;
     google.script.run.withSuccessHandler(function (r) {
-      if (!r || !r.info || !sessaoTot || (r.info.endereco === sessaoTot.endereco && r.info.telefone === sessaoTot.telefone)) return;
-      sessaoTot.endereco = r.info.endereco || ""; sessaoTot.telefone = r.info.telefone || ""; LS.set("sessao", sessaoTot);
+      if (!r || !sessaoTot) return;
+      var mud = false;
+      if (r.info && (r.info.endereco !== sessaoTot.endereco || r.info.telefone !== sessaoTot.telefone)) {
+        sessaoTot.endereco = r.info.endereco || ""; sessaoTot.telefone = r.info.telefone || ""; LS.set("sessao", sessaoTot); mud = true; }
+      if (Array.isArray(r.enderecos) && JSON.stringify(r.enderecos) !== JSON.stringify(TPG.end)) { TPG.end = r.enderecos; LS.set("totEnd", TPG.end); mud = true; }
+      if (r.seg) { TPG.seg = r.seg; LS.set("totSeg", r.seg); }
+      if (Array.isArray(r.propag) && JSON.stringify(r.propag) !== JSON.stringify(TPG.lista)) { TPG.lista = r.propag; LS.set("totPropag", TPG.lista); TPG.i = 0; mud = true; }
+      tpgSync();
+      if (!mud) return;
       var i = document.getElementById("totBusca"), v = i ? i.value : "";   // não apaga o que a pessoa já digitou
       if (!TOT.buscando && document.getElementById("telaTotem")) { totDesenhar(); i = document.getElementById("totBusca"); if (i && v) i.value = v; }
     }).withFailureHandler(function () {}).totemConsulta(sessaoTot.token, "");
@@ -2118,14 +2148,18 @@ window.PedidoPDF = (function () {
       h = '<div class="tt-wrap">' + totTopo() + '<div class="tt-card"><div class="tt-rot" style="margin-bottom:1vmin">Toque no produto</div>' + TOT.res.map(function (x, i) {
         return '<button type="button" class="tt-item" data-tt="sel" data-i="' + i + '"><span>' + esc(x.d) + '</span><b style="color:#c62828;white-space:nowrap">' + reais(x.preco) + "</b></button>"; }).join("") + "</div>" +
         '<div class="tt-acoes"><button type="button" class="tt-bt tt-br" data-tt="outro">&#8592; Voltar</button></div></div>';
-    } else {   // início
+    } else if (!TOT.dig && !TOT.buscando && !TOT.msg) {   // 04/12: DESCANSO (propagandas) - leitor de mão continua no campo escondido
+      h = totDescanso();
+    } else {   // início (Digitar)
       h = '<div class="tt-pg">' + totTopo() + '<div class="tt-wrap tt-ini"><div class="tt-marca"><h1>Consulte o preço</h1></div>' +   /* 03/12 (4): logo + loja no alto */
         '<div class="tt-acoes"><button type="button" class="tt-bt tt-am" data-tt="ler">&#128247; Ler código de barras</button>' +
         '<input id="totBusca" class="tt-in" type="search" autocomplete="off" inputmode="none" placeholder="Toque aqui para digitar" enterkeyhint="search">' +
         '<button type="button" class="tt-bt tt-br" data-tt="buscar">' + (TOT.buscando ? "Procurando…" : "&#128269; Procurar") + "</button>" +
         (TOT.msg ? '<div class="tt-msg">' + esc(TOT.msg) + "</div>" : '<div class="tt-dica">Ou passe o código de barras no leitor</div>') + "</div></div></div>";
     }
-    el.innerHTML = h + '<button type="button" class="tt-sair" data-tt="sair">sair</button>';
+    totSlidePara();
+    el.innerHTML = h + '<button type="button" class="tt-sair" data-tt="sair" style="z-index:3">sair</button>';
+    if (document.getElementById("totSlides")) totSlideIr();
     var i = document.getElementById("totBusca"); if (i) setTimeout(function () { try { i.focus(); } catch (e) {} }, 50);   // leitor de mão digita aqui
   }
   function totBuscar(termo) {
@@ -2148,17 +2182,104 @@ window.PedidoPDF = (function () {
     if (k === "ler") { abrirLeitor(function (c) { totBuscar(c); }); return; }
     if (k === "buscar") { var i = document.getElementById("totBusca"); if (i && i.value.trim()) totBuscar(i.value); else if (i) i.focus(); return; }
     if (k === "sel") { TOT.sel = TOT.res[Number(b.getAttribute("data-i"))]; totDesenhar(); return; }
-    if (k === "outro") { TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar(); return; }
+    if (k === "outro") { TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.dig = false; totDesenhar(); totConsultar(); return; }
+    if (k === "consultar") { totConsultar(); return; }
     if (k === "sair") {   // sair do totem: pede a senha do totem (conferida no servidor, a senha não fica no site)
       var s = prompt("Senha para sair da Consulta preço cliente:"); if (!s) return;
       google.script.run.withSuccessHandler(function () { LS.set("sessao", null); sessaoTot = null; location.reload(); })
         .withFailureHandler(function () { toast("Senha incorreta"); }).entrar(sessaoTot.email, s, "", "TOTEM");
     }
   }
+  /* ===== 04/12 (Marcelo): DESCANSO DO TOTEM = propagandas (imagem 8 s, vídeo mudo até o fim). Sem propaganda: logo + endereços.
+     Faixa fixa "Clique aqui e consulte o preço" abre a câmera; na câmera tem "Digitar". O leitor de mão continua funcionando. */
+  function totConsultar() { TOT.t = Date.now(); abrirLeitor(function (c) { TOT.dig = false; totBuscar(c); }); }
+  function totProntas() { return TPG.lista.filter(function (x) { return TPG.urls[x.id]; }); }
+  function totSemPropag() {
+    var lg = (document.getElementById("logoMini") || {}).src || "";
+    var ends = (TPG.end && TPG.end.length ? TPG.end : [[(sessaoTot && sessaoTot.nomeLoja) || "", (sessaoTot && sessaoTot.endereco) || ""]])
+      .filter(function (e) { return e[1]; }).map(function (e) { return "<div><b>Loja " + esc(e[0]) + "</b>" + esc(e[1]) + "</div>"; }).join("");
+    return '<div class="tt-sem">' + (lg ? '<img class="tt-tlogo" src="' + esc(lg) + '" alt="">' : "") + "<h2>Atacadão de Embalagens</h2>" +
+      (ends ? '<div class="tt-ends">' + ends + "</div>" : "") + "</div>";
+  }
+  function totDescanso() {
+    return '<div class="tt-desc"><div class="tt-slides" id="totSlides">' + (totProntas().length ? "" : totSemPropag()) + "</div>" +
+      '<button type="button" class="tt-consultar" data-tt="consultar">&#128073; Clique aqui e consulte o preço</button>' +
+      '<input id="totBusca" class="tt-oculto" type="search" autocomplete="off" inputmode="none" tabindex="-1" aria-hidden="true"></div>';
+  }
+  function totSlidePara() {
+    clearTimeout(TPG.timer); TPG.n = (TPG.n || 0) + 1;
+    var v = document.querySelector("#totSlides video"); if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} }
+  }
+  function totSlideIr() {
+    clearTimeout(TPG.timer);
+    var box = document.getElementById("totSlides"); if (!box) return;
+    var p = totProntas();
+    if (!p.length) { if (!box.querySelector(".tt-sem")) box.innerHTML = totSemPropag(); return; }
+    TPG.i = TPG.i % p.length; var x = p[TPG.i], u = TPG.urls[x.id];
+    var n = TPG.n = (TPG.n || 0) + 1;   // só a vez atual avança (timers velhos não pulam slide)
+    var prox = function () { if (n !== TPG.n) return; clearTimeout(TPG.timer); TPG.i++; totSlideIr(); };
+    if (x.tipo === "vid") {
+      box.innerHTML = '<div class="tt-sl"><video muted playsinline autoplay preload="auto"></video></div>';
+      var v = box.querySelector("video"); v.muted = true; v.src = u; v.onended = prox; v.onerror = prox;
+      try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () { TPG.timer = setTimeout(prox, 3000); }); } catch (e) { TPG.timer = setTimeout(prox, 3000); }
+      TPG.timer = setTimeout(prox, 6 * 60000);   // segurança: vídeo travado não prende a tela
+    } else {
+      box.innerHTML = '<div class="tt-sl"><img alt="" src="' + u + '"></div>';
+      TPG.timer = setTimeout(prox, (Number(TPG.seg) || 8) * 1000);
+    }
+  }
+  // mídia guardada no tablet (IndexedDB): baixa 1 vez em partes, depois roda da memória
+  function tpgDb(cb) {
+    if (TPG.db !== null) return cb(TPG.db);
+    (TPG.esp = TPG.esp || []).push(cb); if (TPG.esp.length > 1) return;
+    var fim = function (db) { if (TPG.db !== null) return; TPG.db = db; var l = TPG.esp; TPG.esp = []; l.forEach(function (f) { f(db); }); };
+    setTimeout(function () { fim(false); }, 4000);   // aparelho sem IndexedDB (ou travado): roda só da memória
+    try { var rq = indexedDB.open("totemMidia", 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore("m"); };
+      rq.onsuccess = function () { fim(rq.result); };
+      rq.onerror = function () { fim(false); };
+    } catch (e) { fim(false); }
+  }
+  function tpgLer(id, cb) { tpgDb(function (db) { if (!db) return cb(null); try { var r = db.transaction("m").objectStore("m").get(id); r.onsuccess = function () { cb(r.result || null); }; r.onerror = function () { cb(null); }; } catch (e) { cb(null); } }); }
+  function tpgGravar(id, b) { tpgDb(function (db) { if (db) { try { db.transaction("m", "readwrite").objectStore("m").put(b, id); } catch (e) {} } }); }
+  function tpgLimpar(ids) { tpgDb(function (db) { if (!db) return; try { var st = db.transaction("m", "readwrite").objectStore("m"), r = st.getAllKeys();
+    r.onsuccess = function () { (r.result || []).forEach(function (k) { if (ids.indexOf(k) < 0) st.delete(k); }); }; } catch (e) {} }); }
+  function b64Bytes(s) { var bin = atob(s), n = bin.length, u = new Uint8Array(n); for (var k = 0; k < n; k++) u[k] = bin.charCodeAt(k); return u; }
+  function tpgBaixar(x, cb) {
+    var partes = [], i = 0, tent = 0;
+    (function parte() {
+      if (!sessaoTot) return cb(null);
+      if (i >= x.partes) return cb(new Blob(partes, { type: x.mime }));
+      google.script.run.withSuccessHandler(function (r) { if (!r || !r.b64) return cb(null); partes.push(b64Bytes(r.b64)); i++; tent = 0; parte(); })
+        .withFailureHandler(function () { if (++tent < 4) setTimeout(parte, 8000 * tent); else cb(null); }).totemMidia(sessaoTot.token, x.id, i);
+    })();
+  }
+  function tpgPronta() { var box = document.getElementById("totSlides"); if (box && !box.querySelector(".tt-sl")) totSlideIr(); }
+  function tpgSync() {
+    var ids = TPG.lista.map(function (x) { return x.id; });
+    Object.keys(TPG.urls).forEach(function (k) { if (ids.indexOf(k) < 0) { try { URL.revokeObjectURL(TPG.urls[k]); } catch (e) {} delete TPG.urls[k]; } });
+    tpgLimpar(ids);
+    if (TPG.baixando) return; TPG.baixando = true;
+    var fila = TPG.lista.slice();
+    (function prox() {
+      var x = fila.shift(); if (!x || !sessaoTot) { TPG.baixando = false; return; }
+      if (TPG.urls[x.id]) return prox();
+      tpgLer(x.id, function (b) {
+        if (b) { TPG.urls[x.id] = URL.createObjectURL(b); tpgPronta(); return prox(); }
+        tpgBaixar(x, function (blob) { if (blob && TPG.lista.some(function (y) { return y.id === x.id; })) { tpgGravar(x.id, blob); TPG.urls[x.id] = URL.createObjectURL(blob); tpgPronta(); } prox(); });
+      });
+    })();
+  }
+  setInterval(function () { if (sessaoTot && document.getElementById("telaTotem")) totInfo(); }, 600000);   // propagandas novas a cada 10 min
+  document.addEventListener("click", function (e) {   // "Digitar" na tela da câmera (só no totem)
+    if (!e.target.closest || !e.target.closest("#btnLeitorDigitar") || !sessaoTot) return;
+    fecharLeitor(); TOT.dig = true; TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.t = Date.now(); totDesenhar();
+    var i = document.getElementById("totBusca"); if (i) { i.setAttribute("inputmode", "search"); setTimeout(function () { try { i.focus(); } catch (x) {} }, 60); }
+  });
   function totTecla(e) { if (e.key === "Enter" && e.target && e.target.id === "totBusca") { e.preventDefault(); totBuscar(e.target.value); } }
   setInterval(function () {   // 40 s parado mostrando produto/mensagem: volta para o início
     if (!sessaoTot || !document.getElementById("telaTotem")) return;
-    if ((TOT.sel || TOT.res || TOT.msg) && Date.now() - TOT.t > 40000) { TOT.res = null; TOT.sel = null; TOT.msg = ""; totDesenhar(); }
+    if ((TOT.sel || TOT.res || TOT.msg || TOT.dig) && Date.now() - TOT.t > 40000 && !(document.getElementById("telaLeitor") || {}).classList?.contains("aberta")) { TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.dig = false; totDesenhar(); }
     var i = document.getElementById("totBusca"); if (i && document.activeElement !== i && !(document.getElementById("telaLeitor") || {}).classList?.contains("aberta")) { try { i.focus(); } catch (x) {} }
   }, 3000);
   function abrirExpedicao() {
@@ -4198,6 +4319,7 @@ window.PedidoPDF = (function () {
         comoLoja = null; LS.set("comoLoja", null);
         tela = "inicio"; cons.precos = null; cons.precosLoja = null; cons.custoLoja = null; cmp.forns = null; cmp.recentes = null; cmp.entregas = null; cmp.fornDados = {};
         LS.set("sessao", sessao); LS.set("ultimoEmail", r.email);
+        if (r.totemAdmin) setTimeout(function () { abrirPropag(); }, 500);   // 04/12: e-mail de manager no cargo Consulta preço cliente
         if (r.novosVisto) LS.set(chaveVistos(), r.novosVisto);   // o que este login já viu (mesmo em outro celular)
         cfg = { loja: r.loja || "" }; LS.set("cfg", cfg);
         if (r.rascunhos) { rasc = r.rascunhos; LS.set("rascCache", rasc); }
@@ -4350,6 +4472,7 @@ window.PedidoPDF = (function () {
       t.push(tile("analise", "Análise de vendas", "Vendas mês a mês de cada produto, por loja", ICO.grafico));
       t.push(tile("contagem", "Contagem e validade", valSub("Contar, a contar, relatório e validade"), ICO.lista, VALAV.n ? "val-alerta" : ""));
       if (ehMestre()) t.push(tile("erros", "Relatório de erros", "Tudo que deu erro: ERP, login, pedidos, app", ICO.lista));
+      t.push(tile("propag", "Propagandas do totem", "Imagens e vídeos da Consulta preço cliente", ICO.lista));   // 04/12
       t.push(tile("expedicao", "Expedição", "Conferência dos pedidos aprovados das lojas", ICO.caminhao));   // 19/11 (Marcelo): Administração e Diretoria (antes só o Marcelo)
     } else {
       var n = atual && dados ? contarPedidoDep(ATUAL) : 0;
@@ -4374,6 +4497,142 @@ window.PedidoPDF = (function () {
       chamar("pedidosManager", [], function (r) { desenharInicio.buscando = false; mgr.lista = r; if (tela === "inicio") desenharInicio(); },
         function () { desenharInicio.buscando = false; });
     }
+  }
+  /* ===== 04/12 (Marcelo): PROPAGANDAS DO TOTEM (Diretoria/Administração). Imagem é reduzida no aparelho; vídeo MP4 até 30 MB.
+     Tudo sobe em partes de 3 MB. Cada mudança (lojas, datas, ligar/desligar, ordem) já vale para os totens em até 10 min. */
+  var PG = { d: null, env: null, mini: {} };
+  function pgCss() {
+    if (document.getElementById("pgCss")) return;
+    var st = document.createElement("style"); st.id = "pgCss";
+    st.textContent = "#telaPropag{position:fixed;inset:0;top:var(--topoH,0px);z-index:92;background:var(--fundo);overflow:auto;-webkit-overflow-scrolling:touch}" +
+      "#telaPropag .pg-topo{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid var(--linha);padding:10px 14px;display:flex;align-items:center;gap:10px}" +
+      "#telaPropag .pg-topo b{display:block;color:var(--marrom);font-size:16px}#telaPropag .pg-topo span{display:block;font-size:12px;color:var(--sub)}" +
+      "#telaPropag .pg-topo button{border:1px solid var(--linha);background:var(--creme);color:var(--marrom);border-radius:9px;padding:8px 12px;font-weight:700}" +
+      "#telaPropag .pg-corpo{max-width:900px;margin:0 auto;padding:12px}" +
+      "#telaPropag .pg-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}" +
+      "#telaPropag .pg-add label{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;border-radius:12px;padding:14px 8px;font-weight:800;background:var(--azul,#1f5fae);color:#fff;cursor:pointer}" +
+      "#telaPropag .pg-prog{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}" +
+      "#telaPropag .pg-barra{height:10px;background:#e6edf6;border-radius:9px;overflow:hidden;margin-top:6px}#telaPropag .pg-barra i{display:block;height:100%;background:#2e9d57;width:0}" +
+      "#telaPropag .pg-card{background:#fff;border-radius:12px;padding:10px;margin-bottom:10px;display:flex;gap:10px;box-shadow:0 1px 2px rgba(15,40,75,.08)}" +
+      "#telaPropag .pg-card.off{opacity:.55}" +
+      "#telaPropag .pg-mini{flex:0 0 96px;height:96px;border-radius:9px;background:#0b2142;color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;overflow:hidden}" +
+      "#telaPropag .pg-mini img{width:100%;height:100%;object-fit:cover}" +
+      "#telaPropag .pg-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}" +
+      "#telaPropag .pg-info input[type=text]{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--linha);border-radius:8px;font-size:15px;font-weight:700}" +
+      "#telaPropag .pg-lojas{display:flex;flex-wrap:wrap;gap:5px}" +
+      "#telaPropag .pg-lojas button{border:1px solid var(--linha);background:#fff;border-radius:999px;padding:5px 9px;font-size:12.5px;font-weight:700;color:var(--marrom)}" +
+      "#telaPropag .pg-lojas button.on{background:var(--marrom);color:#fff;border-color:var(--marrom)}" +
+      "#telaPropag .pg-datas{display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--sub)}#telaPropag .pg-datas input{padding:5px;border:1px solid var(--linha);border-radius:7px;font-size:13px}" +
+      "#telaPropag .pg-acoes{display:flex;gap:6px;flex-wrap:wrap}#telaPropag .pg-acoes button{border:1px solid var(--linha);background:#fff;border-radius:8px;padding:6px 10px;font-weight:700;font-size:13px;color:var(--marrom)}" +
+      "#telaPropag .pg-acoes .pg-lig{background:#2e9d57;color:#fff;border-color:#2e9d57}#telaPropag .pg-acoes .pg-desl{background:#8a94a3;color:#fff;border-color:#8a94a3}" +
+      "#telaPropag .pg-acoes .pg-exc{color:#c62828;border-color:#f3b4b4}" +
+      "#telaPropag small{color:var(--sub);font-size:12px}#telaPropag .pg-vazio{background:#fff;border-radius:12px;padding:22px;text-align:center;color:var(--sub)}";
+    document.head.appendChild(st);
+  }
+  function abrirPropag() {
+    if (!sessao || sessao.perfil !== "MANAGER") { toast("Propagandas do totem: só Diretoria e Administração."); return; }
+    pgCss();
+    var el = document.getElementById("telaPropag");
+    if (!el) { el = document.createElement("div"); el.id = "telaPropag"; document.body.appendChild(el);
+      el.addEventListener("click", pgClique); el.addEventListener("change", pgMudou); }
+    el.hidden = false; pgDesenhar(); pgCarregar();
+  }
+  function pgRun(fn, args, ok, falha) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { var m = String(e && e.message || e);
+      if (/LOGIN|sessão/i.test(m)) { toast("Entre de novo no app."); } (falha || function () { toast(m); })(e); });
+    r[fn].apply(r, [sessao.token].concat(args));
+  }
+  function pgCarregar() { pgRun("propagListar", [], function (r) { PG.d = r; pgDesenhar(); }); }
+  function pgDesenhar() {
+    var el = document.getElementById("telaPropag"); if (!el) return;
+    var d = PG.d, h = '<div class="pg-topo"><button data-pg="voltar">&#8592;</button><div style="flex:1;min-width:0"><b>Propagandas do totem</b>' +
+      "<span>Imagem fica " + ((d && d.seg) || 8) + " s · vídeo roda até o fim, sem som · os totens atualizam em até 10 min</span></div></div><div class=\"pg-corpo\">" +
+      '<div class="pg-add"><label>&#128444; + Imagem<input type="file" accept="image/jpeg,image/png,image/webp" data-pgf="img" hidden></label>' +
+      '<label>&#127916; + Vídeo MP4<br><small style="color:#dfe9f7">até 30 MB</small><input type="file" accept="video/mp4" data-pgf="vid" hidden></label></div>';
+    if (PG.env) h += '<div class="pg-prog"><b>' + esc(PG.env.txt) + '</b><div class="pg-barra"><i style="width:' + Math.round(PG.env.pct) + '%"></i></div></div>';
+    if (!d) h += '<div class="carregando"><div class="giro"></div>Carregando…</div>';
+    else if (!d.itens.length) h += '<div class="pg-vazio"><b>Nenhuma propaganda ainda.</b><br>Sem propaganda, o totem mostra o logo e os endereços das lojas.</div>';
+    else d.itens.forEach(function (x, k) {
+      var todas = !x.lojas.length;
+      var lojas = '<button data-pgl="todas" class="' + (todas ? "on" : "") + '">Todas as lojas</button>' + d.lojas.map(function (l) {
+        return '<button data-pgl="' + l[0] + '" class="' + (!todas && x.lojas.indexOf(l[0]) >= 0 ? "on" : "") + '">' + esc(l[1]) + "</button>"; }).join("");
+      var mini = x.tipo === "vid" ? "&#127916;" : (PG.mini[x.id] ? '<img alt="" src="' + PG.mini[x.id] + '">' : "&#128444;");
+      h += '<div class="pg-card' + (x.ativo ? "" : " off") + '" data-id="' + esc(x.id) + '"><div class="pg-mini">' + mini + '</div><div class="pg-info">' +
+        '<input type="text" data-pge="nome" maxlength="60" value="' + esc(x.nome) + '" placeholder="Nome da propaganda">' +
+        '<div class="pg-lojas">' + lojas + "</div>" +
+        '<div class="pg-datas"><label>Início <input type="date" data-pge="ini" value="' + esc(x.ini) + '"></label><label>Fim <input type="date" data-pge="fim" value="' + esc(x.fim) + '"></label></div>' +
+        '<div class="pg-acoes"><button data-pga="ativo" class="' + (x.ativo ? "pg-lig" : "pg-desl") + '">' + (x.ativo ? "&#9679; Ligada" : "&#9675; Desligada") + "</button>" +
+        '<button data-pga="sobe"' + (k ? "" : " disabled") + '>&#8593;</button><button data-pga="desce"' + (k < d.itens.length - 1 ? "" : " disabled") + '>&#8595;</button>' +
+        '<button data-pga="excluir" class="pg-exc">Excluir</button></div>' +
+        "<small>" + (x.tipo === "vid" ? "Vídeo" : "Imagem") + " · " + (Math.round(x.tam / 104857.6) / 10) + " MB · enviada " + esc(x.em) + (x.por ? " por " + esc(x.por) : "") + "</small></div></div>";
+      if (x.tipo === "img" && !PG.mini[x.id] && x.partes === 1 && !PG["m" + x.id]) { PG["m" + x.id] = 1;
+        pgRun("totemMidia", [x.id, 0], function (r) { if (r && r.b64) { PG.mini[x.id] = URL.createObjectURL(new Blob([b64Bytes(r.b64)], { type: x.mime })); pgDesenhar(); } }, function () {}); }
+    });
+    el.innerHTML = h + "</div>";
+  }
+  function pgItem(id) { return ((PG.d && PG.d.itens) || []).filter(function (x) { return x.id === id; })[0]; }
+  function pgEditar(id, x) { pgRun("propagEditar", [id, x], function (r) { PG.d.itens = r.itens; pgDesenhar(); }, function (e) { toast(String(e && e.message || e)); pgDesenhar(); }); }
+  function pgClique(e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.getAttribute("data-pg") === "voltar") { document.getElementById("telaPropag").hidden = true; return; }
+    var card = b.closest(".pg-card"), id = card && card.getAttribute("data-id"), x = id && pgItem(id); if (!x) return;
+    var l = b.getAttribute("data-pgl"), a = b.getAttribute("data-pga");
+    if (l) {
+      var lista = l === "todas" ? [] : (x.lojas.length ? x.lojas.slice() : []);
+      if (l !== "todas") { var k = lista.indexOf(l); if (k >= 0) lista.splice(k, 1); else lista.push(l); if (lista.length >= PG.d.lojas.length) lista = []; }
+      pgEditar(id, { lojas: lista }); return;
+    }
+    if (a === "ativo") pgEditar(id, { ativo: !x.ativo });
+    else if (a === "sobe" || a === "desce") pgRun("propagMover", [id, a === "sobe" ? -1 : 1], function (r) { PG.d.itens = r.itens; pgDesenhar(); });
+    else if (a === "excluir") { if (!confirm("Excluir esta propaganda de todos os totens?")) return;
+      pgRun("propagExcluir", [id], function (r) { PG.d.itens = r.itens; pgDesenhar(); toast("Propaganda excluída"); }); }
+  }
+  function pgMudou(e) {
+    var f = e.target.getAttribute("data-pgf");
+    if (f) { var arq = e.target.files && e.target.files[0]; e.target.value = ""; if (arq) pgArquivo(arq, f); return; }
+    var c = e.target.getAttribute("data-pge"), card = e.target.closest(".pg-card"); if (!c || !card) return;
+    var o = {}; o[c] = e.target.value; pgEditar(card.getAttribute("data-id"), o);
+  }
+  function pgArquivo(arq, tipo) {
+    if (PG.env) { toast("Espere terminar o envio que está em andamento."); return; }
+    var nome = String(arq.name || "").replace(/\.[^.]+$/, "").slice(0, 60);
+    if (tipo === "vid") {
+      if (!/^video\/mp4$/i.test(arq.type) && !/\.mp4$/i.test(arq.name || "")) { toast("Vídeo: use arquivo MP4."); return; }
+      if (arq.size > 30 * 1024 * 1024) { toast("Vídeo grande demais: até 30 MB (cerca de 1 minuto)."); return; }
+      pgSubir(arq, "vid", "video/mp4", nome); return;
+    }
+    var img = new Image(), u = URL.createObjectURL(arq);
+    img.onload = function () {   // reduz no aparelho: lado maior até 1920 px, JPEG
+      var s = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob(function (b) { if (!b) { toast("Não consegui preparar a imagem."); return; } pgSubir(b, "img", "image/jpeg", nome); }, "image/jpeg", 0.88);
+    };
+    img.onerror = function () { URL.revokeObjectURL(u); toast("Não consegui abrir a imagem."); };
+    img.src = u;
+  }
+  function pgSubir(blob, tipo, mime, nome) {
+    var P = 3 * 1024 * 1024, partes = Math.max(1, Math.ceil(blob.size / P)), i = 0, tent = 0;
+    var up = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).replace(/[^a-z0-9]/g, "").slice(0, 24);
+    var cab = { up: up, tipo: tipo, mime: mime, tam: blob.size, partes: partes, nome: nome, lojas: [], ini: "", fim: "" };
+    var txt = function () { return "Enviando " + (tipo === "vid" ? "vídeo" : "imagem") + "… " + Math.round(i * 100 / partes) + "% (não feche esta tela)"; };
+    PG.env = { txt: txt(), pct: 0 }; pgDesenhar();
+    (function parte() {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var b64 = String(fr.result || "").split(",")[1] || "";
+        pgRun("propagEnviar", [cab, i, b64], function (r) {
+          i++; tent = 0; PG.env = { txt: txt(), pct: i * 100 / partes };
+          if (r && r.pronto) { PG.env = null; toast("Propaganda enviada! Já vale para todas as lojas."); pgCarregar(); return; }
+          pgDesenhar(); parte();
+        }, function (e) {
+          if (++tent < 3) { PG.env.txt = "Falhou, tentando de novo…"; pgDesenhar(); setTimeout(parte, 3000 * tent); return; }
+          PG.env = null; pgDesenhar(); toast("Não consegui enviar: " + String(e && e.message || e));
+        });
+      };
+      fr.onerror = function () { PG.env = null; pgDesenhar(); toast("Não consegui ler o arquivo."); };
+      fr.readAsDataURL(blob.slice(i * P, Math.min(blob.size, (i + 1) * P)));
+    })();
   }
   // Relatório de erros (só o administrador): TUDO que deu erro — robô do ERP, login/senha, pedidos, compras, sessão, tela
   var ERR = { lista: [], filtro: "Todos", dias: 120 };
@@ -6360,6 +6619,7 @@ window.PedidoPDF = (function () {
   function irPara(acao) {
     if (acao === "bloq") { avisoBloqueio(); return; }
     if (acao === "erros") { abrirErrosErp(); return; }
+    if (acao === "propag") { abrirPropag(); return; }
     if (acao === "expedicao") { EXP.aberto = null; abrirExpedicao(); return; }
     if (acao === "contagem") { abrirContNova("app"); return; }
     if (acao.indexOf("os_") === 0) { CN.aba = "os"; OSV.aberta = acao.slice(3) || ""; OSV.it = null; OSV.lojaSel = ""; abrirContNova("app"); return; }   // 02/12   // 11/11: tela nova (listas, contagem, relatório, validade)
@@ -7740,7 +8000,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-03.12";
+  var VERSAO_APP = "2026-12-04.1";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
