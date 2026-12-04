@@ -2102,7 +2102,7 @@ window.PedidoPDF = (function () {
       "#telaLeitor.tot .leitor-topo{color:#fff;font-size:clamp(20px,4vmin,40px)}#telaLeitor.tot .leitor-topo button{font-size:clamp(22px,4.4vmin,40px);color:#fff;background:rgba(255,255,255,.15);border:0;border-radius:2vmin;padding:1vmin 2.4vmin}" +
       "#telaLeitor.tot .leitor-video{flex:1 1 auto;aspect-ratio:auto;min-height:0;border-radius:3vmin}#telaLeitor.tot .leitor-msg{color:#ffe082;font-size:clamp(16px,3vmin,28px)}" +
       "#telaLeitor.tot video{transform:scaleX(-1)}#telaLeitor.tot #btnLeitorDeNovo{min-height:max(64px,9vmin);font-size:clamp(18px,3.6vmin,34px);font-weight:800;border-radius:2.4vmin;background:#ffc107;color:#14365f}" +
-      "#telaLeitor.tot #btnLeitorFoto{display:none}#telaLeitor.tot #btnLeitorDigitar{min-height:max(64px,9vmin);font-size:clamp(18px,3.6vmin,34px);font-weight:800;border-radius:2.4vmin}";
+      "#telaLeitor.tot:not(.semcam) #btnLeitorFoto{display:none}#telaLeitor.tot #btnLeitorFoto{min-height:max(64px,9vmin);font-size:clamp(18px,3.6vmin,34px);font-weight:800;border-radius:2.4vmin;background:#ffc107;color:#14365f}#telaLeitor.tot #btnLeitorDigitar{min-height:max(64px,9vmin);font-size:clamp(18px,3.6vmin,34px);font-weight:800;border-radius:2.4vmin}";
     document.head.appendChild(st);
   }
   function abrirTotem() {
@@ -2113,6 +2113,7 @@ window.PedidoPDF = (function () {
     TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.dig = false;
     TPG.lista = LS.get("totPropag", []) || []; TPG.end = LS.get("totEnd", []) || []; TPG.seg = LS.get("totSeg", 8) || 8;
     var bd = document.getElementById("btnLeitorDigitar"); if (bd) bd.hidden = false;
+    var lf = document.getElementById("leitorFoto"); if (lf) lf.setAttribute("capture", "user");   // foto pela câmera da FRENTE
     var tl = document.getElementById("telaLeitor"); if (tl) { tl.classList.add("tot"); var tb = tl.querySelector(".leitor-topo b"); if (tb) tb.textContent = "Aponte o código de barras para a câmera"; }
     totDesenhar(); tpgSync(); totInfo();
   }
@@ -7547,11 +7548,13 @@ window.PedidoPDF = (function () {
     var v = $("leitorVideo");
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { semVideo(); return; }
     var bdn = $("btnLeitorDeNovo"); if (bdn) bdn.hidden = true;
+    $("telaLeitor").classList.remove("semcam");
     pedirCamera()
       .then(function (st) {
         if (!leitor.ativo) { st.getTracks().forEach(function (t) { t.stop(); }); return false; }
         leitor.stream = st; v.srcObject = st;
-        return v.play().then(function () { return true; });
+        // 04/12 (5): play() recusado NÃO é câmera fechada (o vídeo é mudo e autoplay: começa sozinho); segue lendo
+        return Promise.resolve().then(function () { return v.play(); }).then(function () { return true; }, function () { return true; });
       })
       .then(function (ok) {
         if (!ok || !leitor.ativo) return;
@@ -7577,11 +7580,13 @@ window.PedidoPDF = (function () {
   }
   function semVideo(e) {
     $("leitorVideoBox").hidden = true;
-    if (sessaoTot) {   // totem: explica como liberar a câmera e deixa tentar de novo
+    if (sessaoTot) {   // totem: explica, mostra o MOTIVO (para o suporte) e oferece a câmera do próprio aparelho
       var bloq = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
-      $("leitorMsg").textContent = bloq ? "A câmera está bloqueada neste aparelho. No Chrome: ⋮ › Configurações › Configurações do site › Câmera › libere este site. Depois toque em Tentar de novo."
-        : "Não consegui abrir a câmera" + (e && e.name ? " (" + e.name + ")" : "") + ". Toque em Tentar de novo ou use Digitar.";
+      var det = !navigator.mediaDevices ? "navegador sem acesso à câmera" : e ? (e.name || "erro") + (e.message ? ": " + String(e.message).slice(0, 120) : "") : "sem detalhe";
+      $("leitorMsg").textContent = (bloq ? "O navegador não liberou a câmera ao vivo." : "Não consegui abrir a câmera ao vivo.") +
+        " Toque em Tirar foto do código ou em Tentar de novo. [" + det + (window.isSecureContext === false ? " · site sem https" : "") + "]";
       var b = $("btnLeitorDeNovo"); if (b) b.hidden = false;
+      $("telaLeitor").classList.add("semcam");
       return;
     }
     $("leitorMsg").textContent = "A câmera ao vivo não abriu aqui. Toque em “Tirar foto do código” e fotografe o código de barras de perto.";
@@ -8049,7 +8054,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-04.4";
+  var VERSAO_APP = "2026-12-04.5";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
