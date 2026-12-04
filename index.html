@@ -2085,6 +2085,12 @@ window.PedidoPDF = (function () {
       "#telaTotem .tt-sem .tt-tlogo{width:min(34vmin,260px);background:#fff;border-radius:3vmin;padding:1.6vmin}" +
       "#telaTotem .tt-sem h2{margin:0;font-size:clamp(24px,5vmin,46px)}" +
       "#telaTotem .tt-ends{display:grid;grid-template-columns:1fr;gap:1.2vmin;width:min(94%,1000px);text-align:left}" +
+      "#telaTotem .tt-end1{width:min(92%,900px);background:rgba(255,255,255,.1);border:0.4vmin solid rgba(255,224,130,.45);border-radius:4vmin;padding:4vmin 4vmin 3vmin;animation:ttEntra .7s ease}" +
+      "#telaTotem .tt-end1 span{display:block;font-size:clamp(14px,2.6vmin,24px);letter-spacing:.3vmin;text-transform:uppercase;opacity:.75}" +
+      "#telaTotem .tt-end1 b{display:block;color:#ffe082;font-size:clamp(30px,7.5vmin,72px);line-height:1.1;margin:1.2vmin 0}" +
+      "#telaTotem .tt-end1 p{margin:0;font-size:clamp(20px,4.2vmin,40px);line-height:1.3}" +
+      "#telaTotem .tt-end1 i{display:flex;justify-content:center;gap:1.4vmin;margin-top:3vmin}#telaTotem .tt-end1 em{width:1.6vmin;height:1.6vmin;min-width:8px;min-height:8px;border-radius:50%;background:rgba(255,255,255,.3)}#telaTotem .tt-end1 em.on{background:#ffc107}" +
+      "@media (orientation:landscape){#telaTotem .tt-end1{padding:3vh 4vw 2.4vh}#telaTotem .tt-end1 b{font-size:clamp(28px,8vh,70px)}#telaTotem .tt-end1 p{font-size:clamp(18px,4.4vh,38px)}}" +
       "#telaTotem .tt-sem>:first-child{margin-top:auto}#telaTotem .tt-sem>:last-child{margin-bottom:auto}" +
       "@media (orientation:landscape){#telaTotem .tt-ends{grid-template-columns:1fr 1fr 1fr;width:min(96%,1400px)}#telaTotem .tt-sem{gap:1.6vh;padding:2.4vh 3vw}#telaTotem .tt-sem .tt-tlogo{width:auto;height:min(20vh,200px)}#telaTotem .tt-ends div{font-size:clamp(12px,1.9vh,18px);padding:1vh 1.2vw}}" +
       "#telaTotem .tt-ends div{background:rgba(255,255,255,.08);border-radius:2vmin;padding:1.2vmin 2vmin;font-size:clamp(13px,2.2vmin,20px);line-height:1.3}" +
@@ -2196,10 +2202,13 @@ window.PedidoPDF = (function () {
   function totProntas() { return TPG.lista.filter(function (x) { return TPG.urls[x.id]; }); }
   function totSemPropag() {
     var lg = (document.getElementById("logoMini") || {}).src || "";
+    /* 04/12 (2): UM endereço por vez, grande, trocando sozinho (totSlideIr) */
     var ends = (TPG.end && TPG.end.length ? TPG.end : [[(sessaoTot && sessaoTot.nomeLoja) || "", (sessaoTot && sessaoTot.endereco) || ""]])
-      .filter(function (e) { return e[1]; }).map(function (e) { return "<div><b>Loja " + esc(e[0]) + "</b>" + esc(e[1]) + "</div>"; }).join("");
+      .filter(function (e) { return e[1]; });
+    var e = ends.length ? ends[(TPG.endI || 0) % ends.length] : null;
     return '<div class="tt-sem">' + (lg ? '<img class="tt-tlogo" src="' + esc(lg) + '" alt="">' : "") + "<h2>Atacadão de Embalagens</h2>" +
-      (ends ? '<div class="tt-ends">' + ends + "</div>" : "") + "</div>";
+      (e ? '<div class="tt-end1"><span>Nossas lojas</span><b>Loja ' + esc(e[0]) + "</b><p>" + esc(e[1]) + "</p>" +
+        (ends.length > 1 ? '<i>' + ends.map(function (x, k) { return '<em class="' + (k === (TPG.endI || 0) % ends.length ? "on" : "") + '"></em>'; }).join("") + "</i>" : "") + "</div>" : "") + "</div>";
   }
   function totDescanso() {
     return '<div class="tt-desc"><div class="tt-slides" id="totSlides">' + (totProntas().length ? "" : totSemPropag()) + "</div>" +
@@ -2214,7 +2223,12 @@ window.PedidoPDF = (function () {
     clearTimeout(TPG.timer);
     var box = document.getElementById("totSlides"); if (!box) return;
     var p = totProntas();
-    if (!p.length) { if (!box.querySelector(".tt-sem")) box.innerHTML = totSemPropag(); return; }
+    if (!p.length) {   // sem propaganda: logo + um endereço por vez (6 s cada)
+      var ns = TPG.n = (TPG.n || 0) + 1;
+      box.innerHTML = totSemPropag();
+      TPG.timer = setTimeout(function () { if (ns !== TPG.n) return; TPG.endI = (TPG.endI || 0) + 1; totSlideIr(); }, 6000);
+      return;
+    }
     TPG.i = TPG.i % p.length; var x = p[TPG.i], u = TPG.urls[x.id];
     var n = TPG.n = (TPG.n || 0) + 1;   // só a vez atual avança (timers velhos não pulam slide)
     var prox = function () { if (n !== TPG.n) return; clearTimeout(TPG.timer); TPG.i++; totSlideIr(); };
@@ -8000,7 +8014,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-04.1";
+  var VERSAO_APP = "2026-12-04.2";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
