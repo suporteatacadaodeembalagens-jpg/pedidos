@@ -909,6 +909,7 @@
     <div class="leitor-video" id="leitorVideoBox"><video id="leitorVideo" playsinline muted autoplay></video><div class="mira"></div></div>
     <div class="leitor-msg" id="leitorMsg"></div>
     <button class="btn btn-cinza" id="btnLeitorFoto" type="button">Tirar foto do código</button>
+    <button class="btn btn-cinza" id="btnLeitorDeNovo" type="button" hidden>&#8635; Tentar de novo</button>
     <button class="btn btn-cinza" id="btnLeitorDigitar" type="button" hidden>&#9000; Digitar o código ou o nome</button>
     <input type="file" id="leitorFoto" accept="image/*" capture="environment" hidden>
   </div>
@@ -2100,6 +2101,7 @@ window.PedidoPDF = (function () {
       "#telaLeitor.tot{padding:0;background:#0b2142}#telaLeitor.tot .leitor-caixa{max-width:none;width:100%;height:100%;border-radius:0;border-top:0;background:#0b2142;padding:2vmin 3vmin 3vmin;box-sizing:border-box;gap:2vmin}" +
       "#telaLeitor.tot .leitor-topo{color:#fff;font-size:clamp(20px,4vmin,40px)}#telaLeitor.tot .leitor-topo button{font-size:clamp(22px,4.4vmin,40px);color:#fff;background:rgba(255,255,255,.15);border:0;border-radius:2vmin;padding:1vmin 2.4vmin}" +
       "#telaLeitor.tot .leitor-video{flex:1 1 auto;aspect-ratio:auto;min-height:0;border-radius:3vmin}#telaLeitor.tot .leitor-msg{color:#ffe082;font-size:clamp(16px,3vmin,28px)}" +
+      "#telaLeitor.tot video{transform:scaleX(-1)}#telaLeitor.tot #btnLeitorDeNovo{min-height:max(64px,9vmin);font-size:clamp(18px,3.6vmin,34px);font-weight:800;border-radius:2.4vmin;background:#ffc107;color:#14365f}" +
       "#telaLeitor.tot #btnLeitorFoto{display:none}#telaLeitor.tot #btnLeitorDigitar{min-height:max(64px,9vmin);font-size:clamp(18px,3.6vmin,34px);font-weight:800;border-radius:2.4vmin}";
     document.head.appendChild(st);
   }
@@ -2291,6 +2293,10 @@ window.PedidoPDF = (function () {
     })();
   }
   setInterval(function () { if (sessaoTot && document.getElementById("telaTotem")) totInfo(); }, 600000);   // propagandas novas a cada 10 min
+  document.addEventListener("click", function (e) {   // "Tentar de novo" na câmera (totem)
+    if (!e.target.closest || !e.target.closest("#btnLeitorDeNovo") || !sessaoTot) return;
+    abrirLeitor(leitor.destino);
+  });
   document.addEventListener("click", function (e) {   // "Digitar" na tela da câmera (só no totem)
     if (!e.target.closest || !e.target.closest("#btnLeitorDigitar") || !sessaoTot) return;
     fecharLeitor(); TOT.dig = true; TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.t = Date.now(); totDesenhar();
@@ -7540,7 +7546,8 @@ window.PedidoPDF = (function () {
     try { document.activeElement.blur(); } catch (e) {}
     var v = $("leitorVideo");
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { semVideo(); return; }
-    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } })
+    var bdn = $("btnLeitorDeNovo"); if (bdn) bdn.hidden = true;
+    pedirCamera()
       .then(function (st) {
         if (!leitor.ativo) { st.getTracks().forEach(function (t) { t.stop(); }); return false; }
         leitor.stream = st; v.srcObject = st;
@@ -7551,10 +7558,32 @@ window.PedidoPDF = (function () {
         $("leitorMsg").textContent = "Aponte a câmera para o código de barras";
         prepararDetector(lerQuadro);
       })
-      .catch(function () { if (leitor.ativo) semVideo(); });
+      .catch(function (e) { if (leitor.ativo) semVideo(e); });
   }
-  function semVideo() {
+  /* 04/12 (4): totem usa a câmera da FRENTE (virada para o cliente). Se o aparelho não aceitar o pedido exato,
+     tenta de novo mais simples antes de desistir (permissão negada não adianta repetir). */
+  function pedirCamera() {
+    var fr = sessaoTot ? "user" : "environment";
+    var tent = [{ audio: false, video: { facingMode: { ideal: fr }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+      { audio: false, video: { facingMode: fr } }, { audio: false, video: true }];
+    var i = 0, ult = null;
+    return new Promise(function (ok, falha) {
+      (function prox() {
+        if (i >= tent.length) return falha(ult);
+        navigator.mediaDevices.getUserMedia(tent[i++]).then(ok, function (e) { ult = e;
+          if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) return falha(e); prox(); });
+      })();
+    });
+  }
+  function semVideo(e) {
     $("leitorVideoBox").hidden = true;
+    if (sessaoTot) {   // totem: explica como liberar a câmera e deixa tentar de novo
+      var bloq = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+      $("leitorMsg").textContent = bloq ? "A câmera está bloqueada neste aparelho. No Chrome: ⋮ › Configurações › Configurações do site › Câmera › libere este site. Depois toque em Tentar de novo."
+        : "Não consegui abrir a câmera" + (e && e.name ? " (" + e.name + ")" : "") + ". Toque em Tentar de novo ou use Digitar.";
+      var b = $("btnLeitorDeNovo"); if (b) b.hidden = false;
+      return;
+    }
     $("leitorMsg").textContent = "A câmera ao vivo não abriu aqui. Toque em “Tirar foto do código” e fotografe o código de barras de perto.";
   }
   function lerQuadro() {
@@ -8020,7 +8049,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-04.3";
+  var VERSAO_APP = "2026-12-04.4";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
