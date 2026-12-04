@@ -2207,7 +2207,21 @@ window.PedidoPDF = (function () {
   }
   /* ===== 04/12 (Marcelo): DESCANSO DO TOTEM = propagandas (imagem 8 s, vídeo mudo até o fim). Sem propaganda: logo + endereços.
      Faixa fixa "Clique aqui e consulte o preço" abre a câmera; na câmera tem "Digitar". O leitor de mão continua funcionando. */
-  function totConsultar() { TOT.t = Date.now(); abrirLeitor(function (c) { TOT.dig = false; totBuscar(c); }); }
+  /* 04/12 (6): aparelho onde a câmera AO VIVO não abre (mas a foto abre): o toque já abre direto a câmera do aparelho
+     (foto do código). Vale por 7 dias ou até tocar em "Tentar de novo". */
+  function totConsultar() {
+    TOT.t = Date.now();
+    var dest = function (c) { TOT.dig = false; totBuscar(c); };
+    var f = Number(LS.get("totCamFoto", 0)) || 0;
+    if (f && Date.now() - f < 7 * 864e5 && $("leitorFoto")) {
+      leitor.destino = dest; leitor.ativo = true;
+      $("leitorVideoBox").hidden = true; $("telaLeitor").classList.add("aberta", "semcam");
+      $("leitorMsg").textContent = "Tire a foto do código de barras bem de perto, com boa luz.";
+      var b = $("btnLeitorDeNovo"); if (b) b.hidden = false;
+      $("leitorFoto").click(); return;
+    }
+    abrirLeitor(dest);
+  }
   function totProntas() { return TPG.lista.filter(function (x) { return TPG.urls[x.id]; }); }
   function totSemPropag() {
     var lg = (document.getElementById("logoMini") || {}).src || "";
@@ -2296,7 +2310,7 @@ window.PedidoPDF = (function () {
   setInterval(function () { if (sessaoTot && document.getElementById("telaTotem")) totInfo(); }, 600000);   // propagandas novas a cada 10 min
   document.addEventListener("click", function (e) {   // "Tentar de novo" na câmera (totem)
     if (!e.target.closest || !e.target.closest("#btnLeitorDeNovo") || !sessaoTot) return;
-    abrirLeitor(leitor.destino);
+    LS.set("totCamFoto", 0); abrirLeitor(leitor.destino);
   });
   document.addEventListener("click", function (e) {   // "Digitar" na tela da câmera (só no totem)
     if (!e.target.closest || !e.target.closest("#btnLeitorDigitar") || !sessaoTot) return;
@@ -7587,6 +7601,7 @@ window.PedidoPDF = (function () {
         " Toque em Tirar foto do código ou em Tentar de novo. [" + det + (window.isSecureContext === false ? " · site sem https" : "") + "]";
       var b = $("btnLeitorDeNovo"); if (b) b.hidden = false;
       $("telaLeitor").classList.add("semcam");
+      LS.set("totCamFoto", Date.now());   // próximo toque já abre a câmera do aparelho (foto)
       return;
     }
     $("leitorMsg").textContent = "A câmera ao vivo não abriu aqui. Toque em “Tirar foto do código” e fotografe o código de barras de perto.";
@@ -8054,7 +8069,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-04.5";
+  var VERSAO_APP = "2026-12-04.6";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
