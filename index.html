@@ -2212,7 +2212,7 @@ window.PedidoPDF = (function () {
   function totConsultar() {
     TOT.t = Date.now();
     var dest = function (c) { TOT.dig = false; totBuscar(c); };
-    var f = Number(LS.get("totCamFoto", 0)) || 0;
+    var f = Number(LS.get("totCamFoto2", 0)) || 0;
     if (f && Date.now() - f < 7 * 864e5 && $("leitorFoto")) {
       leitor.destino = dest; leitor.ativo = true;
       $("leitorVideoBox").hidden = true; $("telaLeitor").classList.add("aberta", "semcam");
@@ -2310,7 +2310,7 @@ window.PedidoPDF = (function () {
   setInterval(function () { if (sessaoTot && document.getElementById("telaTotem")) totInfo(); }, 600000);   // propagandas novas a cada 10 min
   document.addEventListener("click", function (e) {   // "Tentar de novo" na câmera (totem)
     if (!e.target.closest || !e.target.closest("#btnLeitorDeNovo") || !sessaoTot) return;
-    LS.set("totCamFoto", 0); abrirLeitor(leitor.destino);
+    LS.set("totCamFoto2", 0); abrirLeitor(leitor.destino);
   });
   document.addEventListener("click", function (e) {   // "Digitar" na tela da câmera (só no totem)
     if (!e.target.closest || !e.target.closest("#btnLeitorDigitar") || !sessaoTot) return;
@@ -7565,6 +7565,7 @@ window.PedidoPDF = (function () {
     $("telaLeitor").classList.remove("semcam");
     pedirCamera()
       .then(function (st) {
+        if (!st) throw new Error("sem câmera");
         if (!leitor.ativo) { st.getTracks().forEach(function (t) { t.stop(); }); return false; }
         leitor.stream = st; v.srcObject = st;
         // 04/12 (5): play() recusado NÃO é câmera fechada (o vídeo é mudo e autoplay: começa sozinho); segue lendo
@@ -7580,17 +7581,35 @@ window.PedidoPDF = (function () {
   /* 04/12 (4): totem usa a câmera da FRENTE (virada para o cliente). Se o aparelho não aceitar o pedido exato,
      tenta de novo mais simples antes de desistir (permissão negada não adianta repetir). */
   function pedirCamera() {
-    var fr = sessaoTot ? "user" : "environment";
-    var tent = [{ audio: false, video: { facingMode: { ideal: fr }, width: { ideal: 1280 }, height: { ideal: 720 } } },
-      { audio: false, video: { facingMode: fr } }, { audio: false, video: true }];
+    // 04/12 (7): no totem a FRONTAL é obrigatória primeiro (exact); "ideal" deixava alguns Android abrirem a traseira
+    var tot = !!sessaoTot, fr = tot ? "user" : "environment";
+    var tent = (tot ? [{ audio: false, video: { facingMode: { exact: "user" }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+      { audio: false, video: { facingMode: { exact: "user" } } }] : [])
+      .concat([{ audio: false, video: { facingMode: { ideal: fr }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+      { audio: false, video: { facingMode: fr } }, { audio: false, video: true }]);
     var i = 0, ult = null;
     return new Promise(function (ok, falha) {
       (function prox() {
         if (i >= tent.length) return falha(ult);
-        navigator.mediaDevices.getUserMedia(tent[i++]).then(ok, function (e) { ult = e;
+        navigator.mediaDevices.getUserMedia(tent[i++]).then(function (st) { if (tot) garantirFrontal(st, ok); else ok(st); }, function (e) { ult = e;
           if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) return falha(e); prox(); });
       })();
     });
+  }
+  /* Totem: se mesmo assim veio a traseira, procura a câmera da frente pelo nome e troca */
+  function garantirFrontal(st, ok) {
+    try {
+      var tr = st.getVideoTracks()[0], s = tr && tr.getSettings ? tr.getSettings() : {};
+      if (s.facingMode === "user" || !navigator.mediaDevices.enumerateDevices) return ok(st);
+      navigator.mediaDevices.enumerateDevices().then(function (ds) {
+        var cams = ds.filter(function (d) { return d.kind === "videoinput"; });
+        var f = cams.filter(function (d) { return /front|frontal|frente|user|selfie/i.test(d.label || ""); })[0];
+        if (!f || f.deviceId === s.deviceId) return ok(st);
+        st.getTracks().forEach(function (x) { x.stop(); });
+        navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: f.deviceId } } }).then(ok, function () {
+          navigator.mediaDevices.getUserMedia({ audio: false, video: true }).then(ok, function () { ok(null); }); });
+      }, function () { ok(st); });
+    } catch (e) { ok(st); }
   }
   function semVideo(e) {
     $("leitorVideoBox").hidden = true;
@@ -7601,7 +7620,7 @@ window.PedidoPDF = (function () {
         " Toque em Tirar foto do código ou em Tentar de novo. [" + det + (window.isSecureContext === false ? " · site sem https" : "") + "]";
       var b = $("btnLeitorDeNovo"); if (b) b.hidden = false;
       $("telaLeitor").classList.add("semcam");
-      LS.set("totCamFoto", Date.now());   // próximo toque já abre a câmera do aparelho (foto)
+      LS.set("totCamFoto2", Date.now());   // próximo toque já abre a câmera do aparelho (foto)
       return;
     }
     $("leitorMsg").textContent = "A câmera ao vivo não abriu aqui. Toque em “Tirar foto do código” e fotografe o código de barras de perto.";
@@ -8069,7 +8088,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-04.6";
+  var VERSAO_APP = "2026-12-04.7";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
