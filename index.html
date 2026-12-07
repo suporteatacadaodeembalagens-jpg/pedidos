@@ -2111,7 +2111,7 @@ window.PedidoPDF = (function () {
     if (!el) { el = document.createElement("div"); el.id = "telaTotem"; document.body.appendChild(el); el.addEventListener("click", totClique); el.addEventListener("keydown", totTecla);
       ["pointerdown", "keydown"].forEach(function (ev) { el.addEventListener(ev, function () { TOT.t = Date.now(); }, true); }); }
     TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.dig = false;
-    TPG.lista = LS.get("totPropag", []) || []; TPG.end = LS.get("totEnd", []) || []; TPG.seg = LS.get("totSeg", 8) || 8;
+    TPG.lista = LS.get("totPropag", []) || []; TPG.end = LS.get("totEnd", []) || []; TPG.seg = LS.get("totSeg", 8) || 8; TPG.endOn = LS.get("totEndOn", true) !== false;
     var bd = document.getElementById("btnLeitorDigitar"); if (bd) bd.hidden = false;
     var lf = document.getElementById("leitorFoto"); if (lf) lf.setAttribute("capture", "user");   // foto pela câmera da FRENTE
     var tl = document.getElementById("telaLeitor"); if (tl) { tl.classList.add("tot"); var tb = tl.querySelector(".leitor-topo b"); if (tb) tb.textContent = "Aponte o código de barras para a câmera"; }
@@ -2128,6 +2128,7 @@ window.PedidoPDF = (function () {
       if (Array.isArray(r.enderecos) && JSON.stringify(r.enderecos) !== JSON.stringify(TPG.end)) { TPG.end = r.enderecos; LS.set("totEnd", TPG.end); mud = true; }
       if (r.seg) { TPG.seg = r.seg; LS.set("totSeg", r.seg); }
       if (r.v) TPG.ver = r.v;
+      if (typeof r.end === "boolean" && r.end !== TPG.endOn) { TPG.endOn = r.end; LS.set("totEndOn", r.end); mud = true; }   // 07/12: endereços entre as propagandas
       if (Array.isArray(r.propag) && JSON.stringify(r.propag) !== JSON.stringify(TPG.lista)) { TPG.lista = r.propag; LS.set("totPropag", TPG.lista); TPG.i = 0; mud = true; }
       tpgSync();
       if (!mud) return;
@@ -2253,7 +2254,16 @@ window.PedidoPDF = (function () {
       TPG.timer = setTimeout(function () { if (ns !== TPG.n) return; TPG.endI = (TPG.endI || 0) + 1; totSlideIr(); }, 6000);
       return;
     }
-    TPG.i = TPG.i % p.length; var x = p[TPG.i], u = TPG.urls[x.id];
+    // 07/12 (Marcelo): com os ENDEREÇOS ligados, entre uma propaganda e outra aparece o logo + 1 endereço (6 s)
+    var comEnd = TPG.endOn !== false && (TPG.end || []).some(function (e) { return e[1]; }), tot = comEnd ? p.length * 2 : p.length;
+    TPG.i = TPG.i % tot;
+    if (comEnd && TPG.i % 2 === 1) {
+      var ne = TPG.n = (TPG.n || 0) + 1;
+      box.innerHTML = totSemPropag();
+      TPG.timer = setTimeout(function () { if (ne !== TPG.n) return; TPG.endI = (TPG.endI || 0) + 1; TPG.i++; totSlideIr(); }, 6000);
+      return;
+    }
+    var x = p[comEnd ? TPG.i / 2 : TPG.i], u = TPG.urls[x.id];
     var n = TPG.n = (TPG.n || 0) + 1;   // só a vez atual avança (timers velhos não pulam slide)
     var prox = function () { if (n !== TPG.n) return; clearTimeout(TPG.timer); TPG.i++; totSlideIr(); };
     if (x.tipo === "vid") {
@@ -2328,9 +2338,9 @@ window.PedidoPDF = (function () {
   function totTecla(e) { if (e.key === "Enter" && e.target && e.target.id === "totBusca") { e.preventDefault(); totBuscar(e.target.value); } }
   setInterval(function () {   // 40 s parado mostrando produto/mensagem: volta para o início
     if (!sessaoTot || !document.getElementById("telaTotem")) return;
-    if ((TOT.sel || TOT.res || TOT.msg || TOT.dig) && Date.now() - TOT.t > 40000 && !(document.getElementById("telaLeitor") || {}).classList?.contains("aberta")) { TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.dig = false; totDesenhar(); }
+    if ((TOT.sel || TOT.res || TOT.msg || TOT.dig) && Date.now() - TOT.t > ((TOT.sel || TOT.res || TOT.msg) ? 8000 : 20000) && !(document.getElementById("telaLeitor") || {}).classList?.contains("aberta")) { TOT.res = null; TOT.sel = null; TOT.msg = ""; TOT.dig = false; totDesenhar(); }
     var i = document.getElementById("totBusca"); if (i && document.activeElement !== i && !(document.getElementById("telaLeitor") || {}).classList?.contains("aberta")) { try { i.focus(); } catch (x) {} }
-  }, 3000);
+  }, 1000);   // 07/12 (Marcelo): confere a cada 1 s (volta às propagandas 8 s depois de mostrar o produto)
   function abrirExpedicao() {
     if (!document.getElementById("expCss")) {
       var st = document.createElement("style"); st.id = "expCss";
@@ -4577,6 +4587,8 @@ window.PedidoPDF = (function () {
       "#telaPropag .pg-acoes .pg-exc{color:#c62828;border-color:#f3b4b4}" +
       "#telaPropag .pg-lancar{display:block;width:100%;margin:0 0 12px;border:0;border-radius:12px;padding:15px 12px;font-weight:900;font-size:16px;background:#ffc107;color:#14365f;cursor:pointer;box-shadow:0 2px 6px rgba(15,40,75,.15)}" +
       "#telaPropag .pg-lancar b{background:#c62828;color:#fff;border-radius:999px;padding:2px 9px;margin-left:6px;font-size:13px}#telaPropag .pg-lancar.ok{background:#e6f4ea;color:#1e7b3a}#telaPropag .pg-lancar small{color:inherit;font-weight:600}" +
+      "#telaPropag .pg-end{display:block;width:100%;margin:0 0 10px;border:2px solid #8a94a3;border-radius:12px;padding:12px;font-weight:800;font-size:14.5px;background:#fff;color:#5d6b7c;text-align:left;cursor:pointer}" +
+      "#telaPropag .pg-end.on{border-color:#2e9d57;color:#1e7b3a;background:#eef8f1}#telaPropag .pg-end small{display:block;font-weight:600;font-size:12px;color:var(--sub);margin-top:2px}" +
       "#telaPropag .pg-nova{display:inline-block;background:#fff3cd;color:#8a5a00;border-radius:8px;padding:3px 8px;font-size:12.5px;font-weight:800}" +
       "#telaPropag small{color:var(--sub);font-size:12px}#telaPropag .pg-vazio{background:#fff;border-radius:12px;padding:22px;text-align:center;color:var(--sub)}";
     document.head.appendChild(st);
@@ -4602,6 +4614,8 @@ window.PedidoPDF = (function () {
       '<div class="pg-add"><label>&#128444; + Imagem<input type="file" accept="image/jpeg,image/png,image/webp" data-pgf="img" hidden></label>' +
       '<label>&#127916; + Vídeo MP4<br><small style="color:#dfe9f7">até 30 MB</small><input type="file" accept="video/mp4" data-pgf="vid" hidden></label></div>';
     var novas = d ? d.itens.filter(function (x) { return !x.lancada; }).length : 0;   // 07/12: LANÇAR para os totens
+    if (d) h += '<button type="button" class="pg-end' + (d.end ? " on" : "") + '" data-pg="end">' + (d.end ? "&#9745; Endereços das lojas entre as propagandas: <b>LIGADO</b>" : "&#9744; Endereços das lojas entre as propagandas: <b>DESLIGADO</b> (só as imagens)") +
+      "<small>" + (d.end ? "toque para mostrar só as imagens" : "toque para voltar a mostrar os endereços") + "</small></button>";   // 07/12
     if (d && d.itens.length) h += '<button type="button" class="pg-lancar' + (novas ? "" : " ok") + '" data-pg="lancar">&#128640; Lançar no Consulta preço' +
       (novas ? " <b>" + novas + (novas === 1 ? " nova" : " novas") + "</b>" : " <small>(tudo lançado · toque para atualizar os totens)</small>") + "</button>";
     if (PG.env) h += '<div class="pg-prog"><b>' + esc(PG.env.txt) + '</b><div class="pg-barra"><i style="width:' + Math.round(PG.env.pct) + '%"></i></div></div>';
@@ -4631,6 +4645,9 @@ window.PedidoPDF = (function () {
   function pgClique(e) {
     var b = e.target.closest("button"); if (!b) return;
     if (b.getAttribute("data-pg") === "voltar") { document.getElementById("telaPropag").hidden = true; return; }
+    if (b.getAttribute("data-pg") === "end") { b.disabled = true;
+      pgRun("propagConfig", [{ end: !PG.d.end }], function (r) { PG.d.end = r.end; pgDesenhar(); toast(r.end ? "Endereços ligados: os totens mostram em até 30 s" : "Endereços desligados: os totens mostram só as imagens em até 30 s"); },
+        function (e) { toast(String(e && e.message || e)); pgDesenhar(); }); return; }
     if (b.getAttribute("data-pg") === "lancar") { b.disabled = true; b.textContent = "Lançando…";
       pgRun("propagLancar", [], function (r) { PG.d.itens = r.itens; pgDesenhar(); toast("Lançado! Os totens abertos mostram em até 30 segundos (vídeo leva o tempo de baixar)."); },
         function (e) { toast(String(e && e.message || e)); pgDesenhar(); }); return; }
@@ -8169,7 +8186,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-07.2";
+  var VERSAO_APP = "2026-12-07.3";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
