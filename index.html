@@ -2254,16 +2254,17 @@ window.PedidoPDF = (function () {
       TPG.timer = setTimeout(function () { if (ns !== TPG.n) return; TPG.endI = (TPG.endI || 0) + 1; totSlideIr(); }, 6000);
       return;
     }
-    // 07/12 (Marcelo): com os ENDEREÇOS ligados, entre uma propaganda e outra aparece o logo + 1 endereço (6 s)
-    var comEnd = TPG.endOn !== false && (TPG.end || []).some(function (e) { return e[1]; }), tot = comEnd ? p.length * 2 : p.length;
+    // 07/12 (Marcelo): com os ENDEREÇOS ligados: TODAS as propagandas primeiro, depois TODOS os endereços (6 s cada), e repete
+    var nEnd = TPG.endOn !== false ? (TPG.end || []).filter(function (e) { return e[1]; }).length : 0, tot = p.length + nEnd;
     TPG.i = TPG.i % tot;
-    if (comEnd && TPG.i % 2 === 1) {
+    if (TPG.i >= p.length) {
       var ne = TPG.n = (TPG.n || 0) + 1;
+      TPG.endI = TPG.i - p.length;   // endereço desta vez (o 1º depois da última propaganda é a 1ª loja)
       box.innerHTML = totSemPropag();
-      TPG.timer = setTimeout(function () { if (ne !== TPG.n) return; TPG.endI = (TPG.endI || 0) + 1; TPG.i++; totSlideIr(); }, 6000);
+      TPG.timer = setTimeout(function () { if (ne !== TPG.n) return; TPG.i++; totSlideIr(); }, 6000);
       return;
     }
-    var x = p[comEnd ? TPG.i / 2 : TPG.i], u = TPG.urls[x.id];
+    var x = p[TPG.i], u = TPG.urls[x.id];
     var n = TPG.n = (TPG.n || 0) + 1;   // só a vez atual avança (timers velhos não pulam slide)
     var prox = function () { if (n !== TPG.n) return; clearTimeout(TPG.timer); TPG.i++; totSlideIr(); };
     if (x.tipo === "vid") {
@@ -8186,7 +8187,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-07.3";
+  var VERSAO_APP = "2026-12-07.4";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
