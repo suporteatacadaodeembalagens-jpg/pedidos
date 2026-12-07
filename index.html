@@ -2127,6 +2127,7 @@ window.PedidoPDF = (function () {
         sessaoTot.endereco = r.info.endereco || ""; sessaoTot.telefone = r.info.telefone || ""; LS.set("sessao", sessaoTot); mud = true; }
       if (Array.isArray(r.enderecos) && JSON.stringify(r.enderecos) !== JSON.stringify(TPG.end)) { TPG.end = r.enderecos; LS.set("totEnd", TPG.end); mud = true; }
       if (r.seg) { TPG.seg = r.seg; LS.set("totSeg", r.seg); }
+      if (r.v) TPG.ver = r.v;
       if (Array.isArray(r.propag) && JSON.stringify(r.propag) !== JSON.stringify(TPG.lista)) { TPG.lista = r.propag; LS.set("totPropag", TPG.lista); TPG.i = 0; mud = true; }
       tpgSync();
       if (!mud) return;
@@ -2308,6 +2309,13 @@ window.PedidoPDF = (function () {
     })();
   }
   setInterval(function () { if (sessaoTot && document.getElementById("telaTotem")) totInfo(); }, 600000);   // propagandas novas a cada 10 min
+  /* 07/12 (Marcelo): LANÇAR - a cada 30 s o totem pergunta só a versão (leve); mudou = atualiza as propagandas na hora */
+  setInterval(function () {
+    if (!sessaoTot || !document.getElementById("telaTotem") || TPG.perg) return;
+    TPG.perg = true;
+    google.script.run.withSuccessHandler(function (r) { TPG.perg = false; if (r && r.v && r.v !== TPG.ver) { TPG.ver = r.v; totInfo(); } })
+      .withFailureHandler(function () { TPG.perg = false; }).totemVer(sessaoTot.token);
+  }, 30000);
   document.addEventListener("click", function (e) {   // "Tentar de novo" na câmera (totem)
     if (!e.target.closest || !e.target.closest("#btnLeitorDeNovo") || !sessaoTot) return;
     LS.set("totCamFoto2", 0); abrirLeitor(leitor.destino);
@@ -4567,6 +4575,9 @@ window.PedidoPDF = (function () {
       "#telaPropag .pg-acoes{display:flex;gap:6px;flex-wrap:wrap}#telaPropag .pg-acoes button{border:1px solid var(--linha);background:#fff;border-radius:8px;padding:6px 10px;font-weight:700;font-size:13px;color:var(--marrom)}" +
       "#telaPropag .pg-acoes .pg-lig{background:#2e9d57;color:#fff;border-color:#2e9d57}#telaPropag .pg-acoes .pg-desl{background:#8a94a3;color:#fff;border-color:#8a94a3}" +
       "#telaPropag .pg-acoes .pg-exc{color:#c62828;border-color:#f3b4b4}" +
+      "#telaPropag .pg-lancar{display:block;width:100%;margin:0 0 12px;border:0;border-radius:12px;padding:15px 12px;font-weight:900;font-size:16px;background:#ffc107;color:#14365f;cursor:pointer;box-shadow:0 2px 6px rgba(15,40,75,.15)}" +
+      "#telaPropag .pg-lancar b{background:#c62828;color:#fff;border-radius:999px;padding:2px 9px;margin-left:6px;font-size:13px}#telaPropag .pg-lancar.ok{background:#e6f4ea;color:#1e7b3a}#telaPropag .pg-lancar small{color:inherit;font-weight:600}" +
+      "#telaPropag .pg-nova{display:inline-block;background:#fff3cd;color:#8a5a00;border-radius:8px;padding:3px 8px;font-size:12.5px;font-weight:800}" +
       "#telaPropag small{color:var(--sub);font-size:12px}#telaPropag .pg-vazio{background:#fff;border-radius:12px;padding:22px;text-align:center;color:var(--sub)}";
     document.head.appendChild(st);
   }
@@ -4587,9 +4598,12 @@ window.PedidoPDF = (function () {
   function pgDesenhar() {
     var el = document.getElementById("telaPropag"); if (!el) return;
     var d = PG.d, h = '<div class="pg-topo"><button data-pg="voltar">&#8592;</button><div style="flex:1;min-width:0"><b>Propagandas do totem</b>' +
-      "<span>Imagem fica " + ((d && d.seg) || 8) + " s · vídeo roda até o fim, sem som · os totens atualizam em até 10 min</span></div></div><div class=\"pg-corpo\">" +
+      "<span>Imagem fica " + ((d && d.seg) || 8) + " s · vídeo roda até o fim, sem som · depois de LANÇAR os totens abertos atualizam em até 30 s</span></div></div><div class=\"pg-corpo\">" +
       '<div class="pg-add"><label>&#128444; + Imagem<input type="file" accept="image/jpeg,image/png,image/webp" data-pgf="img" hidden></label>' +
       '<label>&#127916; + Vídeo MP4<br><small style="color:#dfe9f7">até 30 MB</small><input type="file" accept="video/mp4" data-pgf="vid" hidden></label></div>';
+    var novas = d ? d.itens.filter(function (x) { return !x.lancada; }).length : 0;   // 07/12: LANÇAR para os totens
+    if (d && d.itens.length) h += '<button type="button" class="pg-lancar' + (novas ? "" : " ok") + '" data-pg="lancar">&#128640; Lançar no Consulta preço' +
+      (novas ? " <b>" + novas + (novas === 1 ? " nova" : " novas") + "</b>" : " <small>(tudo lançado · toque para atualizar os totens)</small>") + "</button>";
     if (PG.env) h += '<div class="pg-prog"><b>' + esc(PG.env.txt) + '</b><div class="pg-barra"><i style="width:' + Math.round(PG.env.pct) + '%"></i></div></div>';
     if (!d) h += '<div class="carregando"><div class="giro"></div>Carregando…</div>';
     else if (!d.itens.length) h += '<div class="pg-vazio"><b>Nenhuma propaganda ainda.</b><br>Sem propaganda, o totem mostra o logo e os endereços das lojas.</div>';
@@ -4599,9 +4613,10 @@ window.PedidoPDF = (function () {
         return '<button data-pgl="' + l[0] + '" class="' + (!todas && x.lojas.indexOf(l[0]) >= 0 ? "on" : "") + '">' + esc(l[1]) + "</button>"; }).join("");
       var mini = x.tipo === "vid" ? "&#127916;" : (PG.mini[x.id] ? '<img alt="" src="' + PG.mini[x.id] + '">' : "&#128444;");
       h += '<div class="pg-card' + (x.ativo ? "" : " off") + '" data-id="' + esc(x.id) + '"><div class="pg-mini">' + mini + '</div><div class="pg-info">' +
+        (x.lancada ? "" : '<span class="pg-nova">&#9733; Nova · ainda não aparece nos totens: toque em Lançar</span>') +
         '<input type="text" data-pge="nome" maxlength="60" value="' + esc(x.nome) + '" placeholder="Nome da propaganda">' +
         '<div class="pg-lojas">' + lojas + "</div>" +
-        '<div class="pg-datas"><label>Início <input type="date" data-pge="ini" value="' + esc(x.ini) + '"></label><label>Fim <input type="date" data-pge="fim" value="' + esc(x.fim) + '"></label></div>' +
+        '<div class="pg-datas"><label>Início <input type="date" min="2024-01-01" max="2099-12-31" data-pge="ini" value="' + esc(x.ini) + '"></label><label>Fim <input type="date" min="2024-01-01" max="2099-12-31" data-pge="fim" value="' + esc(x.fim) + '"></label></div>' +
         '<div class="pg-acoes"><button data-pga="ativo" class="' + (x.ativo ? "pg-lig" : "pg-desl") + '">' + (x.ativo ? "&#9679; Ligada" : "&#9675; Desligada") + "</button>" +
         '<button data-pga="sobe"' + (k ? "" : " disabled") + '>&#8593;</button><button data-pga="desce"' + (k < d.itens.length - 1 ? "" : " disabled") + '>&#8595;</button>' +
         '<button data-pga="excluir" class="pg-exc">Excluir</button></div>' +
@@ -4616,6 +4631,9 @@ window.PedidoPDF = (function () {
   function pgClique(e) {
     var b = e.target.closest("button"); if (!b) return;
     if (b.getAttribute("data-pg") === "voltar") { document.getElementById("telaPropag").hidden = true; return; }
+    if (b.getAttribute("data-pg") === "lancar") { b.disabled = true; b.textContent = "Lançando…";
+      pgRun("propagLancar", [], function (r) { PG.d.itens = r.itens; pgDesenhar(); toast("Lançado! Os totens abertos mostram em até 30 segundos (vídeo leva o tempo de baixar)."); },
+        function (e) { toast(String(e && e.message || e)); pgDesenhar(); }); return; }
     var card = b.closest(".pg-card"), id = card && card.getAttribute("data-id"), x = id && pgItem(id); if (!x) return;
     var l = b.getAttribute("data-pgl"), a = b.getAttribute("data-pga");
     if (l) {
@@ -4664,7 +4682,7 @@ window.PedidoPDF = (function () {
         var b64 = String(fr.result || "").split(",")[1] || "";
         pgRun("propagEnviar", [cab, i, b64], function (r) {
           i++; tent = 0; PG.env = { txt: txt(), pct: i * 100 / partes };
-          if (r && r.pronto) { PG.env = null; toast("Propaganda enviada! Já vale para todas as lojas."); pgCarregar(); return; }
+          if (r && r.pronto) { PG.env = null; toast("Propaganda enviada! Confira lojas e datas e toque em LANÇAR para aparecer nos totens."); pgCarregar(); return; }
           pgDesenhar(); parte();
         }, function (e) {
           if (++tent < 3) { PG.env.txt = "Falhou, tentando de novo…"; pgDesenhar(); setTimeout(parte, 3000 * tent); return; }
@@ -4914,7 +4932,15 @@ window.PedidoPDF = (function () {
     var tl = document.getElementById("telaCont");
     if (!tl) {
       var st = document.createElement("style"); st.id = "cnCss";
-      st.textContent = "#telaLeitor{z-index:99 !important}#telaCont{position:fixed;inset:0;top:var(--topoH,0px);z-index:93;background:var(--fundo);overflow:auto;-webkit-overflow-scrolling:touch}" +
+      st.textContent = "#telaCont .ac-sel{display:flex;gap:10px;align-items:flex-start;background:#fff;border:2px solid transparent;border-radius:10px;padding:10px 12px;margin:0 0 6px;box-shadow:0 1px 2px rgba(15,40,75,.08);cursor:pointer}" +
+        "#telaCont .ac-sel.on{border-color:#1d5fa8;background:#eef5fd}#telaCont .ac-sel input{width:22px;height:22px;flex:0 0 22px;margin:1px 0 0;accent-color:#1d5fa8}" +
+        "#telaCont .ac-sel span{min-width:0}#telaCont .ac-sel b{display:block;font-size:14.5px;color:var(--texto)}#telaCont .ac-sel small{color:var(--sub);font-size:12.5px}" +
+        "#telaCont .ac-marcar{display:block;width:100%;margin:0 0 8px;padding:9px 12px;border:1px dashed #1d5fa8;border-radius:10px;background:#f3f8fe;color:#1d5fa8;font-weight:800;font-size:13.5px;text-align:left;cursor:pointer}" +
+        "#telaCont .ac-osbar{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px -2px 0;padding:10px 12px calc(10px + var(--corte, 0px));background:#14365f;color:#fff;border-radius:12px 12px 0 0;box-shadow:0 -6px 16px rgba(15,40,75,.18)}" +
+        "#telaCont .ac-osbar div{flex:1 1 140px;min-width:0}#telaCont .ac-osbar b{font-size:18px}#telaCont .ac-osbar small{display:block;color:#cfe0f5;font-size:12px}" +
+        "#telaCont .ac-osbar label{display:flex;flex-direction:column;font-size:11.5px;color:#cfe0f5;margin:0}#telaCont .ac-osbar input{padding:6px;border-radius:8px;border:0;font-size:13px}" +
+        "#telaCont .ac-osbar button{border:0;border-radius:10px;padding:11px 14px;font-weight:800;font-size:14px;background:#fff;color:#14365f;cursor:pointer}#telaCont .ac-osbar button.pri{background:#ffc107}#telaCont .ac-osbar button:disabled{opacity:.5}" +
+        "#telaLeitor{z-index:99 !important}#telaCont{position:fixed;inset:0;top:var(--topoH,0px);z-index:93;background:var(--fundo);overflow:auto;-webkit-overflow-scrolling:touch}" +
         "#telaCont .cn-topo{position:sticky;top:0;z-index:3;background:rgba(255,255,255,.95);border-bottom:1px solid var(--linha);box-shadow:0 6px 16px rgba(15,40,75,.06);padding:10px 14px;display:flex;align-items:center;gap:10px}" +
         "#telaCont .cn-topo b{font-size:17px;color:var(--marrom);display:block}#telaCont .cn-topo span{font-size:12px;color:var(--sub)}" +
         "#telaCont .cn-topo button{border:1px solid var(--linha);border-radius:9px;padding:9px 12px;background:var(--creme);color:var(--marrom);font-weight:700;font-size:14px;cursor:pointer}" +
@@ -4980,13 +5006,16 @@ window.PedidoPDF = (function () {
     cnChamar("contDiretaLista", [], function (r) {   // 25/11: contagem DIRETA (sem listas)
       CN.mgr = !!(r && r.mgr); CN.listas = []; CN.loja = (r && r.loja) || ""; CN.nomes = (r && r.nomes) || CN.nomes || {};
       CD.rel = (r && r.itens) || [];
-      if (!CN.aba || CN.aba === "listas") CN.aba = "contar";
+      if (!CN.aba || CN.aba === "listas") CN.aba = CN.modo === "exp" ? "contar" : "os";
       var s = document.getElementById("cnSub"); if (s) s.textContent = CN.mgr ? "Administração · contar, relatório e validade" : (CN.modo === "exp" ? "CD - Matriz (coletor)" : cnNome(CN.loja)) + " · contagem às cegas";
       cnDesenhar();
     }, function (e) { var c = document.getElementById("cnCorpo"); if (c) c.innerHTML = '<div class="aviso erro">' + esc(e && e.message || e) + "</div>"; });
   }
   function cnAbas() {
     var a = [["contar", "Contar"], ["os", "OS"], ["acontar", "A contar"], ["inativos", "Inativos"], ["rel", "Relatório"], ["val", "Validade"]];   // 25/11: A contar   // 25/11: as Listas saíram
+    // 07/12 (Marcelo): sem contagem livre. Loja: OS, Relatório e Validade. Adm/Diretoria: OS, A contar, Inativos (geram OS), Relatório, Validade.
+    if (CN.modo !== "exp") a = CN.mgr ? a.filter(function (x) { return x[0] !== "contar"; }) : a.filter(function (x) { return x[0] === "os" || x[0] === "rel" || x[0] === "val"; });
+    if (!a.some(function (x) { return x[0] === CN.aba; })) { CN.aba = a[0][0]; if (CN.aba === "acontar" || CN.aba === "inativos") AC = CN.aba === "inativos" ? AC_I : AC_A; }
     return '<div class="cn-abas">' + a.map(function (x) { return '<button data-cn="aba" data-v="' + x[0] + '" class="' + (CN.aba === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
   }
   // 13/11 (Marcelo): situação da lista com cor (também é o filtro do Relatório). [texto, cor, fundo, chave]
@@ -5009,7 +5038,7 @@ window.PedidoPDF = (function () {
     if (CN.aba === "inativos") AC = AC_I; else if (CN.aba === "acontar") AC = AC_A;   // 27/11
     var h = cnAbas(), rod = "";
     if (CN.aba === "contar") h += cdHtmlContar();   // 25/11: contagem DIRETA
-    else if (CN.aba === "acontar" || CN.aba === "inativos") h += acHtml();
+    else if (CN.aba === "acontar" || CN.aba === "inativos") h += acHtml() + acOsBarra();
     else if (CN.aba === "os") h += osHtml();   // 02/12: Ordem de Serviço
     else if (CN.aba === "rel") h += cdHtmlRel();
     else if (CN.aba === "val") h += cnHtmlVal();
@@ -5129,22 +5158,74 @@ window.PedidoPDF = (function () {
       '<div style="display:flex;gap:6px;align-items:stretch;margin:0 0 10px"><input id="acFiltro" type="search" autocomplete="off" placeholder="Procurar nesta lista (nome, PLU, código de barras, marca, fornecedor)" value="' + esc(AC.termo) + '" style="flex:1;min-width:0;margin:0"><button type="button" data-cn="cnler" data-v="acFiltro" title="Ler código de barras com a câmera" style="flex:0 0 auto;display:flex;align-items:center;gap:6px;margin:0;padding:0 12px;border:0;border-radius:10px;background:#14365f;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer">' + ICO_EAN + 'Câmera</button></div>';
     return h + '<div id="acLista">' + (AC.carr ? '<div class="carregando"><div class="giro"></div>Carregando…</div>' : acHtmlLista()) + "</div>";
   }
-  function acCards(its) { return its.map(function (it) { var h = cdCard(it); if (it.e != null) h = h.replace("</small>", ' · <b style="color:#c62828">estoque no sistema: ' + num(it.e) + "</b></small>"); return it.v != null ? h.replace("</small>", " · <b>vendeu " + num(it.v) + " un em 30 dias</b></small>") : h; }).join(""); }
+  /* ===== 07/12 (Marcelo): Adm/Diretoria MARCA os produtos do A contar / Inativos e gera uma OS para a loja contar ===== */
+  var ACS = { k: "", m: {}, n: 0 };
+  function acSelChave() { return CN.aba + "|" + (acLoja() || ""); }
+  function acSel() { var k = acSelChave(); if (ACS.k !== k) { ACS.k = k; ACS.m = {}; ACS.n = 0; } return ACS; }
+  function acMarcar(ps, on) { var s = acSel(); ps.forEach(function (p) { if (on && !s.m[p]) { s.m[p] = 1; s.n++; } else if (!on && s.m[p]) { delete s.m[p]; s.n--; } }); acOsAtualizar(); }
+  function acLinhaSel(it) {
+    var on = !!acSel().m[it.p];
+    return '<label class="ac-sel' + (on ? " on" : "") + '"><input type="checkbox" data-acsel="' + esc(it.p) + '"' + (on ? " checked" : "") + "><span><b>" + esc(it.d || ("PLU " + it.p)) + "</b><small>PLU " + esc(it.p) +
+      (it.m ? " · " + esc(it.m) : "") + (it.e != null ? ' · <b style="color:#c62828">estoque no sistema: ' + num(it.e) + "</b>" : "") + (it.v != null ? " · vendeu " + num(it.v) + " un em 30 dias" : "") + "</small></span></label>";
+  }
+  function acMBotao(dep, marca, txt) {
+    if (!CN.mgr) return "";
+    return '<button type="button" class="ac-marcar" data-acmarcar="1" data-dep="' + esc(dep) + '" data-marca="' + esc(marca) + '">&#9745; ' + esc(txt) + "</button>";
+  }
+  function acOsBarra() {
+    if (!CN.mgr || !acLoja()) return "";
+    return '<div class="ac-osbar" id="acOsBar">' + acOsBarraMiolo() + "</div>";
+  }
+  function acOsBarraMiolo() {
+    var s = acSel(), lj = acLoja();
+    return "<div><b>" + s.n + "</b> " + (s.n === 1 ? "produto marcado" : "produtos marcados") + '<small>a OS vai para ' + esc(cnNome(lj)) + "</small></div>" +
+      '<label>Prazo<input type="date" id="acOsPrazo"></label>' +
+      '<button type="button" class="pri" data-acos="gerar"' + (s.n ? "" : " disabled") + ">Gerar OS</button>" +
+      (s.n ? '<button type="button" data-acos="limpar">Limpar</button>' : "");
+  }
+  function acOsAtualizar() { var b = document.getElementById("acOsBar"); if (b) { var pz = (document.getElementById("acOsPrazo") || {}).value || ""; b.innerHTML = acOsBarraMiolo(); var z = document.getElementById("acOsPrazo"); if (z) z.value = pz; } }
+  function acOsGerar(bt) {
+    var s = acSel(), lj = acLoja(), its = Object.keys(s.m); if (!lj || !its.length) return;
+    var nome = (CN.aba === "inativos" ? "Inativos " : "A contar ") + cnNome(lj);
+    if (!confirm("Gerar a OS \"Contagem de estoque " + nome + "\" com " + its.length + " produtos para " + cnNome(lj) + "?")) return;
+    bt.disabled = true; bt.textContent = "Gerando…";
+    cnChamar("osCriar", [{ tipo: "lista", valor: nome, lojas: [lj], prazo: (document.getElementById("acOsPrazo") || {}).value || "", itens: its }], function (r) {
+      ACS.m = {}; ACS.n = 0;
+      toast("OS aberta: " + r.titulo + " (" + r.total + " produtos). A loja já vê na aba OS.");
+      CN.aba = "os"; if (typeof OSV !== "undefined") { OSV.lista = null; OSV.form = false; } cnDesenhar(); if (typeof osCarregar === "function") osCarregar();
+    }, function (e) { bt.disabled = false; bt.textContent = "Gerar OS"; toast(String(e && e.message || e)); });
+  }
+  document.addEventListener("change", function (e) {
+    var p = e.target && e.target.getAttribute && e.target.getAttribute("data-acsel"); if (p == null) return;
+    acMarcar([p], e.target.checked); var l = e.target.closest(".ac-sel"); if (l) l.classList.toggle("on", e.target.checked);
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-acmarcar],[data-acos]"); if (!b || !document.getElementById("telaCont")) return;
+    if (b.getAttribute("data-acos") === "limpar") { ACS.m = {}; ACS.n = 0; acOsAtualizar(); if (typeof acRedesenhar === "function") acRedesenhar(); return; }
+    if (b.getAttribute("data-acos") === "gerar") { acOsGerar(b); return; }
+    if (b.getAttribute("data-acmarcar") === "res") { acMarcar(((AC.l && AC.l.itens) || []).map(function (x) { return x.p; }), true); acRedesenhar(); return; }
+    var lj = acLoja(); if (!lj) return; b.disabled = true; var tx = b.innerHTML; b.textContent = "Marcando…";
+    cnChamar("contAContarLista", [{ loja: lj, grupo: AC.grupo, dep: b.getAttribute("data-dep") || "", marca: b.getAttribute("data-marca") || "", todos: 1 }], function (r) {
+      acMarcar((r.itens || []).map(function (x) { return x.p; }), true); toast((r.itens || []).length + " produtos marcados"); acRedesenhar();
+    }, function (er) { b.disabled = false; b.innerHTML = tx; toast(String(er && er.message || er)); });
+  });
+  function acCards(its) { if (CN.mgr) return its.map(acLinhaSel).join(""); return its.map(function (it) { var h = cdCard(it); if (it.e != null) h = h.replace("</small>", ' · <b style="color:#c62828">estoque no sistema: ' + num(it.e) + "</b></small>"); return it.v != null ? h.replace("</small>", " · <b>vendeu " + num(it.v) + " un em 30 dias</b></small>") : h; }).join(""); }
   function acHtmlLista() {
     var l = AC.l; if (!l || l.vazio) return "";
     if (!AC.termo) {   // 25/11 (Marcelo): tudo FECHADO em barras de departamento; abrindo, as marcas; a marca abre os produtos
       var arv = AC.arv || [];
       if (!arv.length) return '<div class="cn-vazio">Nada para contar nesta parte. &#10004;</div>';
-      return acZBotao("", "", AC.grupo === "neg" ? "Zerar inativos não contados (lista toda)" : "Zerar itens sem venda (lista toda)") + arv.map(function (a) { var aberto = AC.dep === a.dep;
+      return acMBotao("", "", "Marcar a lista toda para a OS") + acZBotao("", "", AC.grupo === "neg" ? "Zerar inativos não contados (lista toda)" : "Zerar itens sem venda (lista toda)") + arv.map(function (a) { var aberto = AC.dep === a.dep;
         return '<button type="button" class="ac-dep' + (aberto ? " on" : "") + '" data-cn="acdep" data-v="' + esc(a.dep) + '"><span>' + (aberto ? "&#9662; " : "&#9656; ") + esc(a.dep) + "</span><b>" + a.n + "</b></button>" +
-          (aberto ? '<div class="ac-marcas">' + acZBotao(a.dep, "", "Zerar o departamento " + a.dep) + a.marcas.map(function (m) { var mab = AC.marca === m.m;
+          (aberto ? '<div class="ac-marcas">' + acMBotao(a.dep, "", "Marcar o departamento " + a.dep) + acZBotao(a.dep, "", "Zerar o departamento " + a.dep) + a.marcas.map(function (m) { var mab = AC.marca === m.m;
             return '<button type="button" class="ac-marca' + (mab ? " on" : "") + '" data-cn="acmarca" data-v="' + esc(m.m) + '"><span>' + (mab ? "&#9662; " : "&#9656; ") + esc(m.m) + "</span><b>" + m.n + "</b></button>" +
-              (mab ? '<div class="ac-itens">' + acZBotao(a.dep, m.m, "Zerar a marca " + m.m) + (!AC.itens || AC.itens.carr ? '<div class="carregando"><div class="giro"></div>Carregando…</div>' : acCards(AC.itens.itens) +
+              (mab ? '<div class="ac-itens">' + acMBotao(a.dep, m.m, "Marcar a marca " + m.m) + acZBotao(a.dep, m.m, "Zerar a marca " + m.m) + (!AC.itens || AC.itens.carr ? '<div class="carregando"><div class="giro"></div>Carregando…</div>' : acCards(AC.itens.itens) +
                 (AC.itens.itens.length < AC.itens.total ? '<button class="cn-bt" data-cn="acmaismarca" style="width:100%">Mostrar mais (' + (AC.itens.total - AC.itens.itens.length) + ")</button>" : "")) + "</div>" : ""); }).join("") + "</div>" : ""); }).join("");
     }
     var its = l.itens || [];
     if (!its.length) return '<div class="cn-vazio">' + (AC.termo ? "Nada com essa busca nesta parte." : "Nada para contar nesta parte. &#10004;") + "</div>";
     return '<div style="font-weight:700;color:var(--sub);margin:4px 2px 8px">' + its.length + " de " + l.total + "</div>" +
+      (CN.mgr ? '<button type="button" class="ac-marcar" data-acmarcar="res">&#9745; Marcar estes ' + its.length + "</button>" : "") +
       acCards(its) +
       (its.length < l.total ? '<button class="cn-bt" data-cn="acmais" style="width:100%">Mostrar mais (' + (l.total - its.length) + ")</button>" : "");
   }
@@ -8088,7 +8169,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-04.7";
+  var VERSAO_APP = "2026-12-07.2";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
