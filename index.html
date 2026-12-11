@@ -3510,6 +3510,10 @@ window.PedidoPDF = (function () {
   }
   function blocoErp(x) {
     var e = x.erp;
+    if (!e && x.status === "aprovado" && !x.direto && !notaDe(x)) {   // 11/12 (Marcelo): aprovado que NÃO foi para a fila do robô
+      return '<div class="aviso erro">ERP: <b>este pedido não foi para a fila do robô de digitação</b> (o envio travou no meio).' +
+        (sessao && sessao.aprova ? '<br><button class="btn btn-cinza" style="margin-top:8px;padding:9px 14px" id="btnErpDeNovo" type="button">Mandar para o robô digitar</button>' : "<br><small>Peça a um aprovador para mandar para o robô.</small>") + "</div>";
+    }
     if (!e || x.status !== "aprovado") return "";
     var f = notaDe(x);
     var h = '<div class="aviso">' + chipErp({ st: e.st, falhas: (e.falhas || []).length }) +
@@ -8187,7 +8191,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-07.4";
+  var VERSAO_APP = "2026-12-11.1";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
