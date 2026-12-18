@@ -316,7 +316,7 @@
   /* 18/12 (Marcelo): cada opção (Novo pedido, Pedido atual, Pedidos salvos, Aguardando aprovação, Aprovados) abre em TELA CHEIA:
      fica só o cabeçalho e "← Voltar"; o Voltar mostra as opções grandes (menu) */
   .barra-voltar-op{display:none;align-items:center;gap:12px;padding:0 14px 10px}
-  .barra-voltar-op button{border:0;border-radius:10px;padding:9px 16px;background:var(--ouro);color:var(--marrom-esc);font-weight:800;font-size:14px;cursor:pointer}
+  .barra-voltar-op button{white-space:nowrap;flex:0 0 auto;border:0;border-radius:10px;padding:9px 16px;background:var(--ouro);color:var(--marrom-esc);font-weight:800;font-size:14px;cursor:pointer}
   .barra-voltar-op span{color:#fff;font-weight:800;font-size:16px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body.op-dentro:not(.tela-extra) header .modos{display:none !important}
   body.op-dentro:not(.tela-extra) #barraVoltarOp{display:flex}
@@ -325,6 +325,22 @@
   body.op-menu:not(.tela-extra) header .modos{flex-direction:column;gap:12px;padding-top:10px;padding-bottom:20px}
   body.op-menu:not(.tela-extra) header #modos .modo,body.op-menu:not(.tela-extra) header #modosMgr .modo{flex:none;padding:20px 14px;font-size:18px;min-height:64px;line-height:1.2}
   #telaItensPed{top:var(--topoH,0px) !important}
+  body.op-dentro:not(.tela-extra) #barraPedido{display:none !important}
+  .barra-voltar-op .troca-op{margin-left:auto;background:rgba(255,255,255,.16);color:#fff;font-size:12.5px;padding:7px 10px;font-weight:700;flex:0 0 auto}
+  /* 18/12 (2) (Marcelo): mais espaço na tela - busca, fornecedor e leitor na MESMA linha */
+  body header .busca{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto;gap:6px;align-items:center}
+  body header .busca .busca-wrap{grid-column:1;grid-row:1;min-width:0}
+  body header .busca .campo-forn{grid-column:2;grid-row:1;margin:0 !important;min-width:0}
+  body header .busca #btnLer{grid-column:3;grid-row:1;margin:0}
+  body header .busca .campo-forn input{text-overflow:ellipsis}
+  @media (max-width: 700px) {
+    body header .busca{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 42px;gap:5px;padding-bottom:6px}
+    body header .busca #btnLer{padding:0;font-size:0;gap:0;min-height:38px;width:42px}
+    body header .busca #busca{padding-top:8px;padding-bottom:8px;font-size:14px}
+    body header .busca .campo-forn input{padding-top:8px;padding-bottom:8px;font-size:13.5px}
+    body .barra-como{margin:0 10px 6px;padding:4px 6px 4px 10px;font-size:12.5px}
+    .barra-voltar-op{padding:0 10px 6px;gap:8px}.barra-voltar-op button{padding:7px 12px;font-size:13px}.barra-voltar-op span{font-size:14px}
+  }
   .modo{flex:1;border:0;border-radius:10px;padding:9px 6px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.14);color:#d6e6f8}
   .modo.ativo{background:var(--ouro);color:var(--marrom-esc)}
   header.modo-hist .busca, header.modo-hist .abas{display:none}
@@ -810,10 +826,10 @@
     <button class="modo ativo" data-mg="pendente">Aguardando aprovação</button>
     <button class="modo" data-mg="aprovado">Aprovados</button>
   </div>
-  <div class="barra-voltar-op" id="barraVoltarOp"><button type="button" id="btnVoltarOp">&#8592; Voltar</button><span id="voltarOpTit"></span></div>
-  <div class="busca"><div class="busca-wrap"><input id="busca" type="search" placeholder="Buscar produto, PLU, marca, fornecedor ou EAN" autocomplete="off"><button type="button" id="buscaX" class="busca-x" aria-label="Apagar a busca" hidden>&#10005;</button></div>
+  <div class="barra-voltar-op" id="barraVoltarOp"><button type="button" id="btnVoltarOp">&#8592; Voltar</button><span id="voltarOpTit"></span><button type="button" id="btnTrocarOp" class="troca-op" hidden>Trocar</button></div>
+  <div class="busca"><div class="busca-wrap"><input id="busca" type="search" placeholder="Produto ou PLU" autocomplete="off"><button type="button" id="buscaX" class="busca-x" aria-label="Apagar a busca" hidden>&#10005;</button></div>
     <button class="btn-ler" id="btnLer" type="button"><svg width="22" height="16" viewBox="0 0 22 16" fill="currentColor" aria-hidden="true"><rect width="2" height="16"/><rect x="3" width="1" height="16"/><rect x="5" width="2" height="16"/><rect x="8" width="1" height="16"/><rect x="10" width="3" height="16"/><rect x="14" width="1" height="16"/><rect x="16" width="2" height="16"/><rect x="19" width="1" height="16"/><rect x="21" width="1" height="16"/></svg>Ler código de barras</button>
-    <div class="campo forn-wrap campo-forn" data-bpw="lj" style="margin:8px 0 0"><input id="ljForn" data-bpforn="lj" autocomplete="off" placeholder="Fornecedor: toque para ver todos"><button class="limpar" type="button" data-bplimpar="lj" aria-label="Tirar o filtro de fornecedor" hidden>&times;</button><div class="forn-lista" id="ljFornLista" hidden></div></div></div>
+    <div class="campo forn-wrap campo-forn" data-bpw="lj" style="margin:8px 0 0"><input id="ljForn" data-bpforn="lj" autocomplete="off" placeholder="Fornecedor"><button class="limpar" type="button" data-bplimpar="lj" aria-label="Tirar o filtro de fornecedor" hidden>&times;</button><div class="forn-lista" id="ljFornLista" hidden></div></div></div>
   <nav class="abas" id="abas"></nav>
 </header>
 
@@ -1794,6 +1810,13 @@ window.PedidoPDF = (function () {
     try { var ex = {}, n = 0; Object.keys(pedido).forEach(function (p) { var it = porPlu[p]; if (it && it.semEst && pedido[p] > 0 && n < 300) { ex[p] = it; n++; } });
       var s = JSON.stringify(ex); if (s !== SE.ult) { SE.ult = s; LS.set("semEstExtra", ex); } } catch (e) {}
   }, 2000);
+  document.addEventListener("focusin", function (e) { if (e.target && e.target.id === "ljForn") fornListaLarga(); });
+  document.addEventListener("input", function (e) { if (e.target && e.target.id === "ljForn") setTimeout(fornListaLarga, 0); });
+  function fornListaLarga() {   // 18/12 (2): campo de fornecedor estreito (ao lado da busca): a lista abre na largura da tela
+    var i = $("ljForn"), l = $("ljFornLista"); if (!i || !l) return;
+    var r = i.getBoundingClientRect();
+    l.style.position = "fixed"; l.style.top = Math.round(r.bottom + 4) + "px"; l.style.left = "10px"; l.style.right = "10px"; l.style.width = "auto"; l.style.maxWidth = "560px";
+  }
   function htmlItem(it, mostrarDep) {
     var q = pedido[it.p] || 0;
     var emb = it.t ? esc(it.t) + (it.q > 1 ? " c/ " + num(it.q) : "") : "";
@@ -4329,9 +4352,12 @@ window.PedidoPDF = (function () {
   document.body.classList.add("op-dentro");
   function opTitulo() {
     var m = ehManager() ? $("modosMgr") : $("modos"), a = m && m.querySelector(".modo.ativo");
-    var s = document.getElementById("voltarOpTit"); if (s) s.textContent = a ? a.textContent.replace(/\d+$/, "").trim() : "";
+    var s = document.getElementById("voltarOpTit"), bp = $("barraPedido"), comPed = bp && !bp.hidden, np = $("nomePedido");
+    if (s) s.textContent = (a ? a.textContent.replace(/\d+$/, "").trim() : "") + (comPed && np && np.textContent ? " · " + np.textContent : "");   // 18/12 (2): pedido na mesma linha
+    var bt = $("btnTrocarOp"); if (bt) bt.hidden = !comPed;
   }
   document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#btnTrocarOp")) { $("btnTrocarPedido").click(); return; }
     if (e.target.closest && e.target.closest("#btnVoltarOp")) { document.body.classList.remove("op-dentro"); document.body.classList.add("op-menu"); window.scrollTo(0, 0); return; }
     var md = e.target.closest && e.target.closest("header .modos .modo");
     if (md) { document.body.classList.remove("op-menu"); document.body.classList.add("op-dentro"); setTimeout(function () { opTitulo(); window.scrollTo(0, 0); }, 0); }
@@ -8323,7 +8349,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-18.1";
+  var VERSAO_APP = "2026-12-18.2";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
