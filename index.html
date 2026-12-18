@@ -311,6 +311,20 @@
   .aba.ativa{color:#fff;border-bottom-color:var(--ouro)}
   /* linha de cima: Fazer pedido | Pedidos anteriores (separada das abas de departamento) */
   .modos{display:flex;gap:8px;padding:0 14px 10px}
+  .item.sem-est{border:2px solid #c62828 !important;background:#fff5f5 !important}
+  .sem-est-tag{background:#c62828;color:#fff;font-weight:800;font-size:12.5px;border-radius:7px;padding:4px 8px;margin:0 0 6px;display:inline-block}
+  /* 18/12 (Marcelo): cada opção (Novo pedido, Pedido atual, Pedidos salvos, Aguardando aprovação, Aprovados) abre em TELA CHEIA:
+     fica só o cabeçalho e "← Voltar"; o Voltar mostra as opções grandes (menu) */
+  .barra-voltar-op{display:none;align-items:center;gap:12px;padding:0 14px 10px}
+  .barra-voltar-op button{border:0;border-radius:10px;padding:9px 16px;background:var(--ouro);color:var(--marrom-esc);font-weight:800;font-size:14px;cursor:pointer}
+  .barra-voltar-op span{color:#fff;font-weight:800;font-size:16px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.op-dentro:not(.tela-extra) header .modos{display:none !important}
+  body.op-dentro:not(.tela-extra) #barraVoltarOp{display:flex}
+  body.op-menu:not(.tela-extra) main,body.op-menu:not(.tela-extra) footer,body.op-menu:not(.tela-extra) header .busca,body.op-menu:not(.tela-extra) header .abas,body.op-menu:not(.tela-extra) #barraPedido,body.op-menu:not(.tela-extra) #barraMgr{display:none !important}
+  body.op-menu:not(.tela-extra) header{min-height:100vh}
+  body.op-menu:not(.tela-extra) header .modos{flex-direction:column;gap:12px;padding-top:10px;padding-bottom:20px}
+  body.op-menu:not(.tela-extra) header #modos .modo,body.op-menu:not(.tela-extra) header #modosMgr .modo{flex:none;padding:20px 14px;font-size:18px;min-height:64px;line-height:1.2}
+  #telaItensPed{top:var(--topoH,0px) !important}
   .modo{flex:1;border:0;border-radius:10px;padding:9px 6px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.14);color:#d6e6f8}
   .modo.ativo{background:var(--ouro);color:var(--marrom-esc)}
   header.modo-hist .busca, header.modo-hist .abas{display:none}
@@ -796,6 +810,7 @@
     <button class="modo ativo" data-mg="pendente">Aguardando aprovação</button>
     <button class="modo" data-mg="aprovado">Aprovados</button>
   </div>
+  <div class="barra-voltar-op" id="barraVoltarOp"><button type="button" id="btnVoltarOp">&#8592; Voltar</button><span id="voltarOpTit"></span></div>
   <div class="busca"><div class="busca-wrap"><input id="busca" type="search" placeholder="Buscar produto, PLU, marca, fornecedor ou EAN" autocomplete="off"><button type="button" id="buscaX" class="busca-x" aria-label="Apagar a busca" hidden>&#10005;</button></div>
     <button class="btn-ler" id="btnLer" type="button"><svg width="22" height="16" viewBox="0 0 22 16" fill="currentColor" aria-hidden="true"><rect width="2" height="16"/><rect x="3" width="1" height="16"/><rect x="5" width="2" height="16"/><rect x="8" width="1" height="16"/><rect x="10" width="3" height="16"/><rect x="14" width="1" height="16"/><rect x="16" width="2" height="16"/><rect x="19" width="1" height="16"/><rect x="21" width="1" height="16"/></svg>Ler código de barras</button>
     <div class="campo forn-wrap campo-forn" data-bpw="lj" style="margin:8px 0 0"><input id="ljForn" data-bpforn="lj" autocomplete="off" placeholder="Fornecedor: toque para ver todos"><button class="limpar" type="button" data-bplimpar="lj" aria-label="Tirar o filtro de fornecedor" hidden>&times;</button><div class="forn-lista" id="ljFornLista" hidden></div></div></div>
@@ -1545,6 +1560,7 @@ window.PedidoPDF = (function () {
     dados = novo;
     porPlu = {};
     dados.departamentos.forEach(function (dep) { dep.itens.forEach(function (it) { it.dep = dep.nome; porPlu[it.p] = it; }); });
+    semEstJunta();   // 18/12: produto SEM ESTOQUE pedido pela busca continua no pedido
     // pedido continua valendo para os produtos que ainda existem na lista
     Object.keys(pedido).forEach(function (plu) { if (!porPlu[plu]) delete pedido[plu]; });
     salvarPedido();
@@ -1740,10 +1756,50 @@ window.PedidoPDF = (function () {
   function subItem(p, t, q, dep, extra) {
     return '<div class="sub">PLU ' + esc(p) + (t ? " · " + esc(t) + (q > 1 ? " c/ " + num(q) : "") : "") + (dep ? " · " + esc(nomeAba(dep)) : "") + (extra || "") + "</div>";
   }
+  /* ===== 18/12 (Marcelo): produtos SEM ESTOQUE na busca =====
+     A lista do robô só traz o que tem estoque no CD; o resto vem do cadastro (servidor, buscarProdutos). Os que entram no
+     pedido ficam guardados no aparelho (semEstExtra) para não sumirem quando a lista do dia atualiza. */
+  var SE = { cache: {}, pend: {} };
+  function semEstGuardados() { var o = LS.get("semEstExtra", {}); return o && typeof o === "object" ? o : {}; }
+  function semEstJunta() { var ex = semEstGuardados(); Object.keys(ex).forEach(function (p) { if (!porPlu[p] && pedido[p] > 0) porPlu[p] = ex[p]; }); }
+  function semEstDep(dp) {
+    var n = String(dp || "").trim().toUpperCase(), d = dados && dados.departamentos.filter(function (x) { return String(x.nome).toUpperCase() === n; })[0];
+    return d ? d.nome : "SEM ESTOQUE NO CD";
+  }
+  function depsComExtras(porDep) {
+    var l = dados.departamentos.map(function (d) { return { nome: d.nome }; }), ja = {};
+    l.forEach(function (d) { ja[d.nome] = 1; });
+    Object.keys(porDep).forEach(function (k) { if (!ja[k]) l.push({ nome: k }); });
+    return l;
+  }
+  function semEstBusca(bruto, fornL, achados) {
+    var k = semAcento(String(bruto || "").trim()); if (fornL || !EM_APPS_SCRIPT) return [];
+    if (k.length < 3 && !/^\d{4,}$/.test(k)) return [];
+    var ja = {}; achados.forEach(function (x) { ja[x.p] = 1; });
+    if (SE.cache[k]) return SE.cache[k].filter(function (x) { return !ja[x.p]; });
+    if (!SE.pend[k]) { SE.pend[k] = 1;
+      google.script.run.withSuccessHandler(function (r) {
+        delete SE.pend[k];
+        SE.cache[k] = (r || []).filter(function (x) { return x && x.p && !(porPlu[x.p] && !porPlu[x.p].semEst); }).slice(0, 40).map(function (x) {
+          var it = { p: x.p, d: x.d, m: x.m || "", f: x.f || "", b: x.b || "", t: x.t || "", q: Number(x.q) || 0, e: Number(x.e) || 0, c: x.c || 0, v: x.v, dep: semEstDep(x.dp), semEst: 1 };
+          if (!porPlu[it.p]) porPlu[it.p] = it;
+          return porPlu[it.p];
+        });
+        if (semAcento(String($("busca").value || "").trim()) === k && tela === "app") desenharLista();
+      }).withFailureHandler(function () { delete SE.pend[k]; SE.cache[k] = []; }).buscarProdutos(tk(), String(bruto).trim());
+    }
+    return [];
+  }
+  setInterval(function () {   // guarda no aparelho os produtos sem estoque que estão no pedido
+    try { var ex = {}, n = 0; Object.keys(pedido).forEach(function (p) { var it = porPlu[p]; if (it && it.semEst && pedido[p] > 0 && n < 300) { ex[p] = it; n++; } });
+      var s = JSON.stringify(ex); if (s !== SE.ult) { SE.ult = s; LS.set("semEstExtra", ex); } } catch (e) {}
+  }, 2000);
   function htmlItem(it, mostrarDep) {
     var q = pedido[it.p] || 0;
     var emb = it.t ? esc(it.t) + (it.q > 1 ? " c/ " + num(it.q) : "") : "";
-    return '<div class="item' + (q > 0 ? " com-pedido" : "") + selCls(it.p) + '" data-plu="' + esc(it.p) + '">' +
+    var semE = (Number(it.e) || 0) <= 0;   // 18/12: sem estoque no CD (só aparece na busca) - card vermelho, dá para pedir
+    return '<div class="item' + (q > 0 ? " com-pedido" : "") + (semE ? " sem-est" : "") + selCls(it.p) + '" data-plu="' + esc(it.p) + '">' +
+      (semE ? '<div class="sem-est-tag">&#9888; SEM ESTOQUE NO CD · dá para pedir mesmo assim</div>' : "") +
       '<div class="desc">' + miniFoto(it.p) + (it.n ? '<span class="tag-novo">NOVO</span>' : "") + esc(it.d) + "</div>" +
       subItem(it.p, it.t, it.q, it.dep, emUnidade(it) ? ' <span class="tag-un">pedido em UN</span>' : "") +
       blocoEstoque(it.p, it.e, it.c, it.t, it.q, null, comoLoja ? codLoja(comoLoja) : "") +   // pedido de UMA loja: só ela
@@ -1904,8 +1960,11 @@ window.PedidoPDF = (function () {
     if (termo.length >= 2 || fornL) {
       // 06/11: busca padrão da Consulta (nome, PLU, marca, fornecedor, EAN) + filtro de FORNECEDOR, só a lista de estoque
       // do CD (produto com estoque 0 ou negativo no CD não entra no pedido)
-      var todosL = []; dados.departamentos.forEach(function (d) { d.itens.forEach(function (it) { if ((Number(it.e) || 0) > 0) todosL.push(it); }); });
+      // 18/12 (Marcelo): na BUSCA aparecem também os produtos SEM ESTOQUE (card vermelho, dá para pedir); nas listas dos setores, não
+      var todosL = []; dados.departamentos.forEach(function (d) { d.itens.forEach(function (it) { todosL.push(it); }); });
       var achados = filtrarPadrao(todosL, $("busca").value, fornL);
+      achados = achados.concat(semEstBusca($("busca").value, fornL, achados));
+      achados.sort(function (a, b) { return ((Number(b.e) || 0) > 0) - ((Number(a.e) || 0) > 0); });   // com estoque primeiro
       if (!achados.length) { renderId++; $("lista").innerHTML = '<div class="vazio">' + (termoNum.length >= 8
           ? "Nenhum produto com o código de barras “" + esc($("busca").value.trim()) + "” na lista de estoque atual."
           : fornL ? "Nenhum produto de " + esc(fornL) + (termo.length >= 2 ? " com “" + esc($("busca").value.trim()) + "”" : "") + " na lista de estoque atual." : "Nada encontrado para “" + esc($("busca").value) + "”.") + "</div>"; return; }
@@ -1926,7 +1985,7 @@ window.PedidoPDF = (function () {
         '<div class="fim-novos" id="fimNovos">✓ Fim dos produtos novos</div>', vigiarFimNovos);
     } else {
       var dep = dados.departamentos.filter(function (d) { return d.nome === abaAtual; })[0];
-      renderizar("", partesPorMarca(dep.itens, false), "");
+      renderizar("", partesPorMarca(dep.itens.filter(function (it) { return (Number(it.e) || 0) > 0 || pedido[it.p] > 0; }), false), "");   // 18/12: setor sem os sem estoque
     }
   }
 
@@ -1940,7 +1999,7 @@ window.PedidoPDF = (function () {
     if (!total) { $("lista").innerHTML = '<div class="vazio">Seu pedido ainda está vazio.<br>Escolha os produtos nas abas dos setores.</div>'; return; }
     var html = '<div class="aviso aviso-total"><b>' + total + (total === 1 ? " produto" : " produtos") + "</b> no pedido" +
       (atual ? " <b>" + esc(atual.nome) + "</b>" : "") + "</div>";
-    dados.departamentos.forEach(function (d) {
+    depsComExtras(porDep).forEach(function (d) {
       var l = porDep[d.nome]; if (!l) return;
       l.sort(function (a, b) { return (a.m || "") === (b.m || "") ? (a.d < b.d ? -1 : 1) : ((a.m || "") < (b.m || "") ? -1 : 1); });
       var fechado = !abertosAtual[d.nome];
@@ -4241,25 +4300,98 @@ window.PedidoPDF = (function () {
     });
     $("lista").innerHTML = html;
   }
+  /* 18/12 (Marcelo): "Ver itens" abre os itens em TELA CHEIA, com busca (produto, PLU, marca, fornecedor) e o que o
+     manager ALTEROU (quantidade), INCLUIU e TIROU do pedido. */
+  var VI = { id: "", itens: null, filtro: "", termo: "", cab: "" };
+  function viCss() {
+    if (document.getElementById("viCss")) return;
+    var st = document.createElement("style"); st.id = "viCss";
+    st.textContent = "#telaItensPed{position:fixed;inset:0;z-index:91;background:var(--fundo);overflow:auto;-webkit-overflow-scrolling:touch}" +
+      "#telaItensPed .vi-topo{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid var(--linha);box-shadow:0 6px 16px rgba(15,40,75,.06);padding:10px 14px}" +
+      "#telaItensPed .vi-l1{display:flex;align-items:center;gap:10px;max-width:1000px;margin:0 auto}" +
+      "#telaItensPed .vi-l1 button{border:1px solid var(--linha);background:var(--creme);color:var(--marrom);border-radius:9px;padding:8px 12px;font-weight:800;cursor:pointer}" +
+      "#telaItensPed .vi-l1 b{display:block;color:var(--marrom);font-size:16px}#telaItensPed .vi-l1 small{color:var(--sub);font-size:12.5px}" +
+      "#telaItensPed .vi-busca{max-width:1000px;margin:10px auto 0}#telaItensPed .vi-busca input{width:100%;box-sizing:border-box;margin:0;padding:11px 12px;border:1px solid var(--linha);border-radius:10px;font-size:15px;background:#fff}" +
+      "#telaItensPed .vi-filtros{display:flex;gap:6px;flex-wrap:wrap;max-width:1000px;margin:8px auto 0}" +
+      "#telaItensPed .vi-filtros button{border:2px solid #dbe3ee;background:#fff;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer;color:var(--texto)}" +
+      "#telaItensPed .vi-filtros button.on{border-color:#143d6e;background:#143d6e;color:#fff}" +
+      "#telaItensPed .vi-corpo{max-width:1000px;margin:0 auto;padding:10px 12px 40px}" +
+      "#telaItensPed .vi-it{display:flex;gap:10px;align-items:center;background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 6px;box-shadow:0 1px 2px rgba(15,40,75,.06);border-left:4px solid transparent}" +
+      "#telaItensPed .vi-it .d{flex:1;min-width:0}#telaItensPed .vi-it .d b{display:block;font-size:14.5px}#telaItensPed .vi-it .d small{color:var(--sub);font-size:12.5px}" +
+      "#telaItensPed .vi-it .q{flex:0 0 auto;text-align:right;font-weight:900;font-size:15px;white-space:nowrap}" +
+      "#telaItensPed .vi-alt{border-left-color:#e67700;background:#fff8ec}#telaItensPed .vi-novo{border-left-color:#1d5fa8;background:#eef5fd}" +
+      "#telaItensPed .vi-rem{border-left-color:#c62828;background:#fdecec}#telaItensPed .vi-rem .d b,#telaItensPed .vi-rem .q{color:#b71c1c;text-decoration:line-through}" +
+      "#telaItensPed .vi-tag{display:inline-block;margin-top:3px;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:800}" +
+      "#telaItensPed .vi-alt .vi-tag{background:#ffe2bf;color:#8a4b00}#telaItensPed .vi-novo .vi-tag{background:#d6e7fb;color:#134e8f}#telaItensPed .vi-rem .vi-tag{background:#f9cccc;color:#8e1515}";
+    document.head.appendChild(st);
+  }
+  /* 18/12: menu de opções em tela cheia (ver CSS op-dentro / op-menu) */
+  document.body.classList.add("op-dentro");
+  function opTitulo() {
+    var m = ehManager() ? $("modosMgr") : $("modos"), a = m && m.querySelector(".modo.ativo");
+    var s = document.getElementById("voltarOpTit"); if (s) s.textContent = a ? a.textContent.replace(/\d+$/, "").trim() : "";
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#btnVoltarOp")) { document.body.classList.remove("op-dentro"); document.body.classList.add("op-menu"); window.scrollTo(0, 0); return; }
+    var md = e.target.closest && e.target.closest("header .modos .modo");
+    if (md) { document.body.classList.remove("op-menu"); document.body.classList.add("op-dentro"); setTimeout(function () { opTitulo(); window.scrollTo(0, 0); }, 0); }
+  }, true);
+  setInterval(function () { try { opTitulo(); } catch (e) {} }, 800);
   function verPedido(btn) {
-    var card = btn.closest(".ped"), box = card.querySelector(".itens-ped");
-    if (!box.hidden) { box.hidden = true; btn.textContent = "Ver itens"; return; }
-    box.hidden = false; btn.textContent = "Esconder";
-    if (box._ok) return;
-    box.innerHTML = '<div class="vazio" style="padding:12px">Carregando…</div>';
-    var mostra = function (itens) {
-      box._ok = true;
-      box.innerHTML = itens.map(function (i) {
-        if (i.rem) return '<div class="rev" style="background:#fdecec;border-left:4px solid #c62828"><div class="d" style="color:#b71c1c"><s>' + esc(i.d) + '</s><small style="color:#b71c1c"><b>Tirado do pedido por completo pelo manager</b>' + (i.remPor ? ' (' + esc(i.remPor) + ')' : '') + ' · PLU ' + esc(i.p) + '</small></div>' +
-          '<div class="q" style="color:#b71c1c"><s>' + i.qtd + ' ' + esc(i.t || 'un') + '</s></div></div>';   // 27/11
-        return '<div class="rev"><div class="d">' + esc(i.d) + '<small>PLU ' + esc(i.p) + (i.dep ? ' · ' + esc(nomeAba(i.dep)) : '') + '</small></div>' +
-          '<div class="q">' + i.qtd + ' ' + esc(i.t || 'un') + '</div></div>';
-      }).join('');
-    };
+    var card = btn.closest(".ped"), id = card.getAttribute("data-id");
+    viCss();
+    var tl = document.getElementById("telaItensPed");
+    if (!tl) { tl = document.createElement("div"); tl.id = "telaItensPed"; document.body.appendChild(tl);
+      tl.addEventListener("click", function (e) {
+        if (e.target.closest("[data-vi=voltar]")) { tl.hidden = true; document.body.style.overflow = ""; return; }
+        var f = e.target.closest("[data-vif]"); if (f) { VI.filtro = f.getAttribute("data-vif"); viDesenhar(); }
+      });
+      tl.addEventListener("input", function (e) { if (e.target.id === "viBusca") { VI.termo = e.target.value; viLista(); } });
+    }
+    var info = card.querySelector(".q1") || card;   // cabeçalho do card (loja, pedido, data, situação)
+    VI.cab = info.innerHTML; VI.id = id; VI.itens = null; VI.filtro = ""; VI.termo = "";
+    tl.hidden = false; document.body.style.overflow = "hidden"; tl.scrollTop = 0; viDesenhar();
+    var mostra = function (itens) { if (VI.id !== id) return; VI.itens = itens || []; viDesenhar(); };
     if (EM_APPS_SCRIPT) google.script.run.withSuccessHandler(mostra)
-      .withFailureHandler(function (e) { if (erroLogin(e)) return; box.innerHTML = '<div class="aviso erro">' + esc(e && e.message || e) + '</div>'; })
-      .detalhePedido(tk(), card.getAttribute("data-id"));
-    else mostra([{ p: "050289", d: "Fita Durex Qualiclear 12mmx50m", dep: "EMBALAGENS", t: "CX", qtd: 3 }, { p: "154413", d: "Fita Dupla Face Ppl 410 12x30", dep: "EMBALAGENS", t: "UN", qtd: 20 }]);
+      .withFailureHandler(function (e) { if (erroLogin(e)) return; VI.itens = []; VI.erro = String(e && e.message || e); viDesenhar(); })
+      .detalhePedido(tk(), id);
+    else mostra([{ p: "050289", d: "Fita Durex Qualiclear 12mmx50m", dep: "EMBALAGENS", t: "CX", qtd: 3, f: "3M", qLoja: 5, por: "manager" }, { p: "154413", d: "Fita Dupla Face Ppl 410 12x30", dep: "EMBALAGENS", t: "UN", qtd: 20 }, { p: "111", d: "Copo 300", t: "CX", qtd: 2, novo: 1, por: "manager" }, { p: "222", d: "Prato", t: "UN", qtd: 4, rem: 1, remPor: "manager" }]);
+  }
+  function viTipo(i) { return i.rem ? "rem" : i.novo ? "novo" : i.qLoja != null ? "alt" : ""; }
+  function viDesenhar() {
+    var tl = document.getElementById("telaItensPed"); if (!tl) return;
+    var its = VI.itens || [], n = { "": 0, alt: 0, novo: 0, rem: 0 };
+    its.forEach(function (i) { var k = viTipo(i); if (!i.rem) n[""]++; if (k) n[k]++; });
+    var bt = function (k, txt) { return '<button type="button" data-vif="' + k + '" class="' + (VI.filtro === k ? "on" : "") + '">' + txt + " (" + n[k] + ")</button>"; };
+    tl.innerHTML = '<div class="vi-topo"><div class="vi-l1"><button type="button" data-vi="voltar">&#8592; Voltar</button><div style="flex:1;min-width:0;font-size:13px">' + VI.cab + "</div></div>" +
+      '<div class="vi-busca"><input id="viBusca" type="search" autocomplete="off" placeholder="Procurar produto, PLU, marca ou fornecedor neste pedido" value="' + esc(VI.termo) + '"></div>' +
+      '<div class="vi-filtros">' + bt("", "Itens do pedido") + bt("alt", "Alterados pelo manager") + bt("novo", "Incluídos pelo manager") + bt("rem", "Tirados pelo manager") + "</div></div>" +
+      '<div class="vi-corpo" id="viLista"></div>';
+    viLista();
+  }
+  function viLista() {
+    var box = document.getElementById("viLista"); if (!box) return;
+    if (!VI.itens) { box.innerHTML = '<div class="carregando"><div class="giro"></div>Carregando os itens…</div>'; return; }
+    if (VI.erro) { box.innerHTML = '<div class="aviso erro">' + esc(VI.erro) + "</div>"; VI.erro = ""; return; }
+    var q = semAcento(String(VI.termo || "").trim()), dig = q.replace(/\D/g, "");
+    var l = VI.itens.filter(function (i) {
+      var k = viTipo(i);
+      if (VI.filtro === "" ? i.rem : k !== VI.filtro) return false;
+      if (!q) return true;
+      if (dig && /^\d+$/.test(q)) return String(i.p).replace(/^0+/, "").indexOf(dig.replace(/^0+/, "")) >= 0;
+      var txt = semAcento([i.d, i.p, i.m, i.f, i.dep ? nomeAba(i.dep) : ""].join(" "));
+      return q.split(/\s+/).every(function (w) { return txt.indexOf(w) >= 0; });
+    });
+    if (!l.length) { box.innerHTML = '<div class="vazio" style="padding:16px">' + (q ? "Nada com essa busca." : VI.filtro ? "Nada aqui: o manager não mudou nada deste tipo." : "Pedido sem itens.") + "</div>"; return; }
+    box.innerHTML = '<div style="color:var(--sub);font-weight:700;margin:2px 2px 8px">' + l.length + (l.length === 1 ? " item" : " itens") + "</div>" + l.map(function (i) {
+      var k = viTipo(i), un = esc(i.t || "un"), por = i.remPor || i.por || "";
+      var tag = k === "alt" ? '<span class="vi-tag">Alterado pelo manager: a loja pediu ' + num(i.qLoja) + " " + un + " → ficou " + num(i.qtd) + " " + un + (por ? " (" + esc(por) + ")" : "") + "</span>"
+        : k === "novo" ? '<span class="vi-tag">Incluído pelo manager' + (por ? " (" + esc(por) + ")" : "") + "</span>"
+        : k === "rem" ? '<span class="vi-tag">Tirado do pedido pelo manager' + (por ? " (" + esc(por) + ")" : "") + "</span>" : "";
+      return '<div class="vi-it' + (k ? " vi-" + k : "") + '"><div class="d"><b>' + esc(i.d || ("PLU " + i.p)) + "</b><small>PLU " + esc(i.p) +
+        (i.m ? " · " + esc(i.m) : "") + (i.f ? " · Forn.: " + esc(i.f) : "") + (i.dep ? " · " + esc(nomeAba(i.dep)) : "") + "</small>" + (tag ? "<br>" + tag : "") + "</div>" +
+        '<div class="q">' + num(i.qtd) + " " + un + "</div></div>";
+    }).join("");
   }
 
   // ---------------- rodapé / revisão / envio ----------------
@@ -4287,7 +4419,7 @@ window.PedidoPDF = (function () {
     itens.forEach(function (i) { (porDep[i.dep] = porDep[i.dep] || []).push(i); });
     var html = '<div class="aviso">Pedido: <b>' + esc(atual ? atual.nome : "") + "</b><br>Loja: <b>" + esc(lojaAtual()) + "</b>" + (comoLoja ? " (feito pelo manager)" : "") + "<br>" +
       itens.length + " produto(s) · lista de " + esc(dados.data) + "</div>";
-    dados.departamentos.forEach(function (d) {
+    depsComExtras(porDep).forEach(function (d) {
       if (!porDep[d.nome]) return;
       html += '<div class="grupo">' + esc(nomeAba(d.nome)) + "</div>";
       porDep[d.nome].forEach(function (i) {
@@ -8191,7 +8323,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-11.1";
+  var VERSAO_APP = "2026-12-18.1";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
