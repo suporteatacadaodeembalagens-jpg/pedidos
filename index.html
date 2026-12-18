@@ -4695,6 +4695,7 @@ window.PedidoPDF = (function () {
       t.push(tile("contagem", "Contagem e validade", valSub("Contar, a contar, relatório e validade"), ICO.lista, VALAV.n ? "val-alerta" : ""));
       if (ehMestre()) t.push(tile("erros", "Relatório de erros", "Tudo que deu erro: ERP, login, pedidos, app", ICO.lista));
       t.push(tile("propag", "Propagandas do totem", "Imagens e vídeos da Consulta preço cliente", ICO.lista));   // 04/12
+      t.push(tile("entradas", "Entradas", "Notas que entraram: compras, bonificações e transferências", ICO.caminhao));   // 18/12
       t.push(tile("expedicao", "Expedição", "Conferência dos pedidos aprovados das lojas", ICO.caminhao));   // 19/11 (Marcelo): Administração e Diretoria (antes só o Marcelo)
     } else {
       var n = atual && dados ? contarPedidoDep(ATUAL) : 0;
@@ -4722,6 +4723,152 @@ window.PedidoPDF = (function () {
   }
   /* ===== 04/12 (Marcelo): PROPAGANDAS DO TOTEM (Diretoria/Administração). Imagem é reduzida no aparelho; vídeo MP4 até 30 MB.
      Tudo sobe em partes de 3 MB. Cada mudança (lojas, datas, ligar/desligar, ordem) já vale para os totens em até 10 min. */
+  /* 18/12 (Marcelo): ENTRADAS — notas fiscais de entrada (compra, bonificação, transferência) que o robô manda do Relatório de Entradas do ERP. Só Diretoria/Administração. */
+  var EN = { de: "", ate: "", loja: "", tipo: "", termo: "", d: null, nota: null, carregando: false, erro: "", rolagem: 0, tm: 0 };
+  var EN_TIPOS = [["", "Todas"], ["compra", "Compra"], ["bonif", "Bonificação"], ["transf", "Transferência"], ["devol", "Devolução"], ["outra", "Outras"]];
+  function enNomeTipo(t) { for (var i = 1; i < EN_TIPOS.length; i++) if (EN_TIPOS[i][0] === t) return EN_TIPOS[i][1]; return "Outra"; }
+  function enIso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function enBr(s) { s = String(s || ""); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : s; }
+  function enRs(v) { return "R$ " + (Number(v) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function enQt(v) { return (Number(v) || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
+  function enEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function enCss() {
+    if (document.getElementById("enCss")) return;
+    var st = document.createElement("style"); st.id = "enCss";
+    st.textContent = "#telaEnt{position:fixed;inset:0;top:var(--topoH,0px);z-index:92;background:var(--fundo);overflow:auto;-webkit-overflow-scrolling:touch}" +
+      "#telaEnt .en-topo{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid var(--linha);padding:8px 12px}" +
+      "#telaEnt .en-t1{display:flex;align-items:center;gap:10px;max-width:900px;margin:0 auto}" +
+      "#telaEnt .en-t1 b{display:block;color:var(--marrom);font-size:16px}#telaEnt .en-t1 span{display:block;font-size:12px;color:var(--sub)}" +
+      "#telaEnt button.en-volta{border:1px solid var(--linha);background:var(--creme);color:var(--marrom);border-radius:9px;padding:8px 12px;font-weight:700}" +
+      "#telaEnt .en-filtros{max-width:900px;margin:8px auto 0;display:grid;gap:6px}" +
+      "#telaEnt .en-lin{display:flex;gap:6px;align-items:center;flex-wrap:wrap}" +
+      "#telaEnt .en-lin label{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:4px}" +
+      "#telaEnt input,#telaEnt select{border:1px solid var(--linha);border-radius:9px;padding:8px;font-size:15px;background:#fff;color:inherit;min-width:0}" +
+      "#telaEnt #enBusca{flex:1;min-width:0}#telaEnt #enLoja{flex:1;min-width:120px}" +
+      "#telaEnt .en-lin button{border:0;background:var(--azul,#1f5fae);color:#fff;border-radius:9px;padding:9px 14px;font-weight:800}" +
+      "#telaEnt .en-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}" +
+      "#telaEnt .en-chips button{flex:0 0 auto;border:1px solid var(--linha);background:#fff;color:var(--marrom);border-radius:20px;padding:6px 12px;font-weight:700;font-size:13px}" +
+      "#telaEnt .en-chips button.on{background:var(--marrom);color:#fff;border-color:var(--marrom)}" +
+      "#telaEnt .en-corpo{max-width:900px;margin:0 auto;padding:10px 12px 40px}" +
+      "#telaEnt .en-res{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.5}" +
+      "#telaEnt .en-res small{display:block;color:var(--sub);font-size:12px}" +
+      "#telaEnt .en-card{display:block;width:100%;text-align:left;background:#fff;border:0;border-left:5px solid #8aa;border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px rgba(15,40,75,.08);color:inherit;font:inherit;cursor:pointer}" +
+      "#telaEnt .en-card.t-compra{border-left-color:#2e7d32}#telaEnt .en-card.t-bonif{border-left-color:#8e44ad}#telaEnt .en-card.t-transf{border-left-color:#1f5fae}#telaEnt .en-card.t-devol{border-left-color:#c0392b}" +
+      "#telaEnt .en-l1{display:flex;align-items:center;gap:8px}#telaEnt .en-l1 .en-v{margin-left:auto;color:var(--marrom);white-space:nowrap}" +
+      "#telaEnt .en-tag{font-size:11.5px;font-weight:800;border-radius:7px;padding:2px 7px;background:#eef2f6;color:#456}" +
+      "#telaEnt .en-tag.t-compra{background:#e6f4ea;color:#1e6b2a}#telaEnt .en-tag.t-bonif{background:#f3e8f8;color:#6c2d87}#telaEnt .en-tag.t-transf{background:#e6eefa;color:#1f4f8f}#telaEnt .en-tag.t-devol{background:#fdecea;color:#a52a1f}" +
+      "#telaEnt .en-l2{font-size:14px;margin-top:3px}#telaEnt .en-l3{font-size:12.5px;color:var(--sub);margin-top:2px}" +
+      "#telaEnt .en-hit{color:#8a5a00;font-weight:800}" +
+      "#telaEnt .en-vazio{background:#fff;border-radius:12px;padding:22px;text-align:center;color:var(--sub)}" +
+      "#telaEnt .en-mais{display:block;width:100%;border:1px solid var(--linha);background:#fff;border-radius:12px;padding:12px;font-weight:800;color:var(--marrom)}" +
+      "#telaEnt .en-cab{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.55}" +
+      "#telaEnt .en-cab h3{margin:0 0 4px;font-size:18px;color:var(--marrom);display:flex;gap:8px;align-items:center;flex-wrap:wrap}" +
+      "#telaEnt .en-cab small{color:var(--sub);word-break:break-all}" +
+      "#telaEnt .en-it{background:#fff;border-radius:10px;padding:9px 11px;margin-bottom:6px;font-size:14px}" +
+      "#telaEnt .en-it.ach{outline:2px solid #f0b400}" +
+      "#telaEnt .en-it .en-d{font-weight:700}#telaEnt .en-it .en-c{font-size:12.5px;color:var(--sub)}" +
+      "#telaEnt .en-it .en-n{display:flex;justify-content:space-between;gap:8px;margin-top:3px}#telaEnt .en-it .en-n b{color:var(--marrom)}";
+    document.head.appendChild(st);
+  }
+  function abrirEntradas() {
+    if (!sessao || sessao.perfil !== "MANAGER") { toast("Entradas: só Diretoria e Administração."); return; }
+    enCss();
+    if (!EN.de) { var h = new Date(); EN.ate = enIso(h); EN.de = enIso(new Date(h.getTime() - 6 * 864e5)); }
+    var el = document.getElementById("telaEnt");
+    if (!el) {
+      el = document.createElement("div"); el.id = "telaEnt"; document.body.appendChild(el);
+      var ch = EN_TIPOS.map(function (t) { return '<button type="button" data-en-tipo="' + t[0] + '"' + (t[0] === EN.tipo ? ' class="on"' : "") + ">" + t[1] + "</button>"; }).join("");
+      el.innerHTML = '<div class="en-topo"><div class="en-t1"><button type="button" class="en-volta" data-en="voltar">&#8592;</button><div style="flex:1;min-width:0"><b>Entradas</b>' +
+        "<span>Notas de compra, bonificação e transferência que entraram no CD e nas lojas</span></div></div>" +
+        '<div class="en-filtros"><div class="en-lin"><label>De <input type="date" id="enDe"></label><label>Até <input type="date" id="enAte"></label>' +
+        '<select id="enLoja"><option value="">Todas as lojas</option></select></div>' +
+        '<div class="en-lin"><input type="search" id="enBusca" placeholder="NF, fornecedor, produto, PLU ou EAN" autocomplete="off" enterkeyhint="search"><button type="button" data-en="buscar">&#128269;</button></div>' +
+        '<div class="en-chips">' + ch + '</div></div></div><div class="en-corpo" id="enCorpo"></div>';
+      el.addEventListener("click", enClique); el.addEventListener("change", enMudou);
+      el.addEventListener("input", function (e) { if (e.target.id !== "enBusca") return; clearTimeout(EN.tm);
+        EN.tm = setTimeout(function () { var v = e.target.value.trim(); if (v !== EN.termo && (v.length === 0 || v.length >= 3)) { EN.termo = v; EN.nota = null; enCarregar(); } }, 700); });
+      el.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "enBusca") { e.preventDefault(); clearTimeout(EN.tm); EN.termo = e.target.value.trim(); EN.nota = null; enCarregar(); e.target.blur(); } });
+    }
+    document.getElementById("enDe").value = EN.de; document.getElementById("enAte").value = EN.ate; document.getElementById("enBusca").value = EN.termo;
+    el.hidden = false; EN.nota = null; enDesenhar(); enCarregar();
+  }
+  function enRun(fn, args, ok, falha) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { var m = String(e && e.message || e);
+      if (/LOGIN|sessão/i.test(m)) toast("Entre de novo no app."); (falha || function () { toast(m); })(e); });
+    r[fn].apply(r, [sessao.token].concat(args));
+  }
+  function enCarregar(mais) {
+    var ini = mais && EN.d ? EN.d.notas.length : 0, pedido = Date.now(); EN.pedido = pedido;
+    EN.carregando = true; EN.erro = ""; if (!mais) enDesenhar();
+    enRun("entradasNF", [{ de: EN.de, ate: EN.ate, loja: EN.loja, tipo: EN.tipo, termo: EN.termo, ini: ini, n: 60 }], function (r) {
+      if (EN.pedido !== pedido) return;
+      EN.carregando = false;
+      if (mais && EN.d) { EN.d.notas = EN.d.notas.concat(r.notas); EN.d.total = r.total; } else EN.d = r;
+      var s = document.getElementById("enLoja");
+      if (s && s.options.length <= 1 && r.lojas) { s.innerHTML = '<option value="">Todas as lojas</option>' + r.lojas.map(function (l) { return '<option value="' + l[0] + '">' + enEsc(l[0] + " · " + l[1]) + "</option>"; }).join(""); s.value = EN.loja; }
+      enDesenhar();
+    }, function (e) { if (EN.pedido !== pedido) return; EN.carregando = false; EN.erro = String(e && e.message || e); enDesenhar(); });
+  }
+  function enDesenhar() {
+    var c = document.getElementById("enCorpo"); if (!c) return;
+    if (EN.nota) { c.innerHTML = enHtmlNota(); return; }
+    var d = EN.d, h = "";
+    if (EN.erro) h += '<div class="en-vazio">&#9888; ' + enEsc(EN.erro) + "</div>";
+    if (EN.carregando && !d) { c.innerHTML = h + '<div class="en-vazio">Carregando as notas…</div>'; return; }
+    if (d) {
+      var pt = Object.keys(d.porTipo || {}).map(function (t) { return d.porTipo[t] + " " + enNomeTipo(t).toLowerCase(); }).join(" · ");
+      h += '<div class="en-res"><b>' + d.total + (d.total === 1 ? " nota" : " notas") + "</b> · <b>" + enRs(d.valor) + "</b>" + (EN.carregando ? " · atualizando…" : "") +
+        (pt ? "<small>" + enEsc(pt) + "</small>" : "") + "<small>" + enBr(EN.de) + " a " + enBr(EN.ate) + (d.em ? " · robô mandou em " + enEsc(d.em) : " · o robô ainda não mandou nenhuma entrada") + "</small></div>";
+      if (!d.notas.length) h += '<div class="en-vazio">' + (EN.termo ? "Nada encontrado para “" + enEsc(EN.termo) + "” nesse período." : "Nenhuma nota nesse período.") + "</div>";
+      h += d.notas.map(function (n) {
+        var org = n.ap || n.ent || n.cnpj;
+        return '<button type="button" class="en-card t-' + n.tipo + '" data-en-k="' + enEsc(n.k) + '"><div class="en-l1"><b>NF ' + enEsc(n.nf) + '</b><span class="en-tag t-' + n.tipo + '">' + enNomeTipo(n.tipo) +
+          '</span><b class="en-v">' + enRs(n.valor) + '</b></div><div class="en-l2">' + enEsc(n.nomeLoja) + " &#8592; " + enEsc(org) + "</div>" +
+          '<div class="en-l3">' + enBr(n.dt) + (n.hr ? " " + enEsc(n.hr) : "") + " · " + n.n + (n.n === 1 ? " produto" : " produtos") + (n.us ? " · " + enEsc(n.us) : "") +
+          (n.hit ? ' · <span class="en-hit">' + n.hit + (n.hit === 1 ? " produto achado" : " produtos achados") + "</span>" : "") + "</div></button>";
+      }).join("");
+      if (d.notas.length < d.total) h += '<button type="button" class="en-mais" data-en="mais">Mostrar mais (' + (d.total - d.notas.length) + ")</button>";
+    }
+    c.innerHTML = h;
+  }
+  function enHtmlNota() {
+    var n = EN.nota, h = '<button type="button" class="en-mais" data-en="lista" style="margin-bottom:10px">&#8592; Voltar às notas</button>';
+    if (n.carregando) return h + '<div class="en-vazio">Abrindo a nota…</div>';
+    var q = (EN.termo || "").toLowerCase(), dig = q.replace(/\D/g, ""), soNum = q && /^[\d\s.\/-]+$/.test(q);
+    function achou(i) { if (!q) return false; if (soNum) return i.p === ("000000" + dig).slice(-6) || (dig.length >= 8 && i.b.replace(/^0+/, "") === dig.replace(/^0+/, ""));
+      var t = (i.d + " " + i.dep).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); return q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).every(function (p) { return t.indexOf(p) >= 0; }); }
+    h += '<div class="en-cab"><h3>NF ' + enEsc(n.nf) + ' <span class="en-tag t-' + n.tipo + '">' + enNomeTipo(n.tipo) + "</span></h3>" +
+      "<div><b>" + enEsc(n.nomeLoja) + "</b> &#8592; " + enEsc(n.ent || n.ap) + (n.cnpj ? " <small>CNPJ " + enEsc(n.cnpj) + "</small>" : "") + "</div>" +
+      "<div>Entrada " + enBr(n.dt) + (n.hr ? " " + enEsc(n.hr) : "") + (n.emi ? " · emissão " + enBr(n.emi) : "") + (n.cfop ? " · CFOP " + enEsc(n.cfop) : "") + (n.us ? " · " + enEsc(n.us) : "") + "</div>" +
+      "<div><b>" + enRs(n.valor) + "</b> · " + n.itens.length + (n.itens.length === 1 ? " produto" : " produtos") + "</div>" +
+      (n.chave ? "<small>Chave " + enEsc(n.chave) + "</small>" : "") + "</div>";
+    var its = n.itens.slice().sort(function (a, b) { return (achou(b) ? 1 : 0) - (achou(a) ? 1 : 0); });
+    h += its.map(function (i) {
+      return '<div class="en-it' + (achou(i) ? " ach" : "") + '"><div class="en-d">' + enEsc(i.d) + '</div><div class="en-c">PLU ' + enEsc(i.p) + (i.b ? " · EAN " + enEsc(i.b) : "") + (i.dep ? " · " + enEsc(i.dep) : "") + "</div>" +
+        '<div class="en-n"><span>' + enQt(i.q) + " × " + enRs(i.cu) + "</span><b>" + enRs(i.tot) + "</b></div></div>";
+    }).join("");
+    return h;
+  }
+  function enClique(e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var a = b.getAttribute("data-en"), el = document.getElementById("telaEnt");
+    if (a === "voltar") { el.hidden = true; return; }
+    if (a === "buscar") { clearTimeout(EN.tm); EN.termo = document.getElementById("enBusca").value.trim(); EN.nota = null; enCarregar(); return; }
+    if (a === "mais") { b.disabled = true; b.textContent = "Carregando…"; enCarregar(true); return; }
+    if (a === "lista") { EN.nota = null; enDesenhar(); el.scrollTop = EN.rolagem || 0; return; }
+    if (b.hasAttribute("data-en-tipo")) { EN.tipo = b.getAttribute("data-en-tipo");
+      [].forEach.call(el.querySelectorAll("[data-en-tipo]"), function (x) { x.classList.toggle("on", x === b); }); EN.nota = null; enCarregar(); return; }
+    var k = b.getAttribute("data-en-k");
+    if (k) { EN.rolagem = el.scrollTop; EN.nota = { carregando: true }; enDesenhar(); el.scrollTop = 0;
+      enRun("entradasNota", [k], function (r) { if (EN.nota && EN.nota.carregando) { EN.nota = r; enDesenhar(); } },
+        function (e2) { EN.nota = null; toast(String(e2 && e2.message || e2)); enDesenhar(); }); }
+  }
+  function enMudou(e) {
+    var id = e.target.id;
+    if (id === "enDe" || id === "enAte") { var de = document.getElementById("enDe").value, ate = document.getElementById("enAte").value;
+      if (!de || !ate) return; if (de > ate) { toast("A data inicial é depois da final."); return; } EN.de = de; EN.ate = ate; EN.nota = null; enCarregar(); return; }
+    if (id === "enLoja") { EN.loja = e.target.value; EN.nota = null; enCarregar(); }
+  }
   var PG = { d: null, env: null, mini: {} };
   function pgCss() {
     if (document.getElementById("pgCss")) return;
@@ -6922,6 +7069,7 @@ window.PedidoPDF = (function () {
     if (acao === "bloq") { avisoBloqueio(); return; }
     if (acao === "erros") { abrirErrosErp(); return; }
     if (acao === "propag") { abrirPropag(); return; }
+    if (acao === "entradas") { abrirEntradas(); return; }   // 18/12
     if (acao === "expedicao") { EXP.aberto = null; abrirExpedicao(); return; }
     if (acao === "contagem") { abrirContNova("app"); return; }
     if (acao.indexOf("os_") === 0) { CN.aba = "os"; OSV.aberta = acao.slice(3) || ""; OSV.it = null; OSV.lojaSel = ""; abrirContNova("app"); return; }   // 02/12   // 11/11: tela nova (listas, contagem, relatório, validade)
@@ -8349,7 +8497,7 @@ window.PedidoPDF = (function () {
   // O app confere sozinho se tem versão nova no GitHub: ao abrir, ao voltar para o app e a cada 10 min.
   // Tem versão nova: atualiza na hora (ou mostra o aviso "Atualizar agora" se a pessoa está digitando/editando).
   // >>> A CADA PUBLICAÇÃO, TROCAR O VERSAO_APP (o app compara este texto com o do arquivo novo). <<<
-  var VERSAO_APP = "2026-12-18.2";
+  var VERSAO_APP = "2026-12-18.3";
   try { if (/[?&]v=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   (function () {   // abriu depois de atualizar: confirma que está na última versão
     var tv = LS.get("trocaVersao", null);
